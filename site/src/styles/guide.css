@@ -1,0 +1,22 @@
+/* Brand the guide to match the landing page. */
+:root {
+  --sl-font: "Jost", "Futura", system-ui, sans-serif;
+  --sl-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --sl-color-accent-low: #12330f;
+  --sl-color-accent: #3fbf34;
+  --sl-color-accent-high: #a7ff9c;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dcffd6;
+  --sl-color-accent: #1f7a17;
+  --sl-color-accent-high: #0d3a09;
+}
+.sl-markdown-content h1, .sl-markdown-content h2, h1#_top, .site-title {
+  font-family: "Bodoni Moda", Didot, Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+.site-title { font-size: 1.6rem; }
+/* Wide reference tables scroll inside themselves on phones instead of clipping. */
+.sl-markdown-content table { display: block; max-width: 100%; overflow-x: auto; }
+.sl-markdown-content td code { overflow-wrap: anywhere; }

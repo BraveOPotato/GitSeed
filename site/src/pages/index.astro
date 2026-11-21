@@ -1,15 +1,44 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const canonical = new URL(base, Astro.site).href;
+const ogImage = new URL(base + 'assets/dandelion-closeup.jpg', Astro.site).href;
+const repo = 'https://github.com/BraveOPotato/GitSeed';
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'gitseed',
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Linux, macOS',
+  description: 'Git hosting that cannot be taken down. Repositories published as ordinary BitTorrent files and a signed manifest, found through the Mainline DHT.',
+  url: canonical,
+  codeRepository: repo,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+---
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>gitseed</title>
+<title>gitseed: Git hosting that cannot be taken down</title>
 <meta name="description" content="Git hosting that cannot be taken down. Repositories published as ordinary BitTorrent files and a signed manifest, found through the Mainline DHT.">
-<link rel="icon" href="../assets/icon.svg">
+<link rel="canonical" href={canonical}>
+<link rel="icon" href={base + 'favicon.svg'} type="image/svg+xml">
+<link rel="sitemap" href={base + 'sitemap-index.xml'}>
+<meta name="theme-color" content="#a7ff9c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="gitseed">
+<meta property="og:title" content="gitseed: Git hosting that cannot be taken down">
+<meta property="og:description" content="Git hosting that cannot be taken down. Repositories published as ordinary BitTorrent files and a signed manifest, found through the Mainline DHT.">
+<meta property="og:url" content={canonical}>
+<meta property="og:image" content={ogImage}>
+<meta property="og:image:alt" content="A dandelion seed head up close, its seeds about to come loose.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json" set:html={JSON.stringify(ld)}></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
-<style>
+<style is:global>
 :root {
   --bg: #ffffff;
   --surface: #f2f2f2;
@@ -99,7 +128,7 @@ h2.display { font-size: var(--step-head); }
 @media (max-width: 700px) {
   .hero { min-height: 640px; }
   .hero::after { inset: 70% 0 0 0; }
-  .nav ul { display: none; }
+  .nav li:not(.g) { display: none; }
   .hero h1 { top: 12%; font-size: 17.5vw; }
   .arch { right: -6vw; left: auto; top: 33%; width: 56vw; height: 39%; }
   .band { inset: 70% 0 0 0; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 14px; padding-bottom: 20px; }
@@ -378,11 +407,12 @@ h2.display { font-size: var(--step-head); }
       <li><a href="#varieties">Guarantees</a></li>
       <li><a href="#questions">Questions</a></li>
       <li><a href="#install">Install</a></li>
+      <li class="g"><a href={base + 'guide/'}>Guide</a></li>
     </ul>
   </nav>
   <h1 class="display"><span>Sown,</span> <span>not hosted</span></h1>
   <div class="arch">
-    <img src="assets/dandelion-closeup.jpg" width="1920" height="1440" alt="A dandelion seed head up close, its seeds about to come loose." fetchpriority="high">
+    <img src={base + "assets/dandelion-closeup.jpg"} width="1920" height="1440" alt="A dandelion seed head up close, its seeds about to come loose." fetchpriority="high">
   </div>
   <div class="band">
     <p>Git hosting nobody can take down. Once one other person has your code, no host, registrar or court can remove it or swap it.</p>
@@ -479,7 +509,7 @@ clients follow on their next pull</pre>
     <p class="rise" style="--d:1">A repository is a set of ordinary torrent files and a signed manifest. They are found through the Mainline DHT, which has millions of nodes and no owner, or through any mirror.</p>
   </div>
   <figure class="clip rise" style="--d:2">
-    <video src="assets/dandelion-seedhead-wind-slomo.webm" poster="assets/dandelion-seedhead-wind-slomo-poster.jpg" muted loop playsinline autoplay width="854" height="480" aria-label="Slow-motion clip of wind lifting seeds off a dandelion head."></video>
+    <video src={base + "assets/dandelion-seedhead-wind-slomo.webm"} poster={base + "assets/dandelion-seedhead-wind-slomo-poster.jpg"} muted loop playsinline autoplay width="854" height="480" aria-label="Slow-motion clip of wind lifting seeds off a dandelion head."></video>
   </figure>
 
   <div class="field rise" id="field" aria-hidden="true"></div>
@@ -506,27 +536,27 @@ clients follow on their next pull</pre>
   </div>
   <div class="tiles">
     <figure class="tile rise">
-      <div class="plate f-grey"><img src="assets/pisum-sativum-mhnt-bot-2010-12-9.jpg" width="1920" height="1255" alt="Dried pea pods and loose peas, a museum specimen." loading="lazy"></div>
+      <div class="plate f-grey"><img src={base + "assets/pisum-sativum-mhnt-bot-2010-12-9.jpg"} width="1920" height="1255" alt="Dried pea pods and loose peas, a museum specimen." loading="lazy"></div>
       <h3>Forks are labelled</h3>
       <p>Same name and history under a different key is shown as FORK. Lookalike keys are flagged.</p>
     </figure>
     <figure class="tile wide rise" style="--d:1">
-      <div class="plate f-mint"><img src="assets/sequoiadendron-giganteum-mhnt-bot-2004-0-191.jpg" width="1920" height="1738" alt="Three giant sequoia cones and a single seed, a museum specimen." loading="lazy"></div>
+      <div class="plate f-mint"><img src={base + "assets/sequoiadendron-giganteum-mhnt-bot-2004-0-191.jpg"} width="1920" height="1738" alt="Three giant sequoia cones and a single seed, a museum specimen." loading="lazy"></div>
       <h3>Nothing is erased</h3>
       <p>Seeders always keep the first snapshot and every signed document, so a forced empty update cannot wipe history.</p>
     </figure>
     <figure class="tile rise" style="--d:2">
-      <div class="plate f-orange"><img src="assets/phaseolus-vulgaris-mhnt-bot-2016-24-73.jpg" width="1920" height="1280" alt="Three dry bean pods, one split open on dark beans." loading="lazy"></div>
+      <div class="plate f-orange"><img src={base + "assets/phaseolus-vulgaris-mhnt-bot-2016-24-73.jpg"} width="1920" height="1280" alt="Three dry bean pods, one split open on dark beans." loading="lazy"></div>
       <h3>Small updates</h3>
       <p>Each publish uploads only new history, as one segment. Every 20 segments are compacted into a new base.</p>
     </figure>
     <figure class="tile rise" style="--d:3">
-      <div class="plate f-grey"><img src="assets/acacia-sp-mhnt-bot-2009-13-18.jpg" width="1920" height="1280" alt="Four long, curled acacia pods." loading="lazy"></div>
+      <div class="plate f-grey"><img src={base + "assets/acacia-sp-mhnt-bot-2009-13-18.jpg"} width="1920" height="1280" alt="Four long, curled acacia pods." loading="lazy"></div>
       <h3>A lost key is recoverable</h3>
       <p>An offline recovery key, committed at the first publish, revokes a stolen publishing key.</p>
     </figure>
     <figure class="tile rise" style="--d:4">
-      <div class="plate f-mint"><img src="assets/pinus-pinea-mhnt-2022-4-1.jpg" width="1920" height="1474" alt="Stone pine cones with their seeds beside them." loading="lazy"></div>
+      <div class="plate f-mint"><img src={base + "assets/pinus-pinea-mhnt-2022-4-1.jpg"} width="1920" height="1474" alt="Stone pine cones with their seeds beside them." loading="lazy"></div>
       <h3>Tags never move</h3>
       <p>A moved tag is a failure. Release files are pinned by sha256 inside the signed tag.</p>
     </figure>
@@ -592,10 +622,10 @@ clients follow on their next pull</pre>
 </a>
 
 <figure class="sow" id="install">
-  <img src="assets/storage-containers-in-svalbard-global-seed-vault.jpg" width="1920" height="2560" alt="" loading="lazy">
+  <img src={base + "assets/storage-containers-in-svalbard-global-seed-vault.jpg"} width="1920" height="2560" alt="" loading="lazy">
   <div class="sheet">
     <h2 class="display">Sowing instructions</h2>
-    <p>Each command in the order you would run it. The README has every option.</p>
+    <p>Each command in the order you would run it. The <a href={base + 'guide/'}>guide</a> has every option.</p>
 
     <h3>Plant</h3>
     <ul>
@@ -638,8 +668,9 @@ clients follow on their next pull</pre>
       <a class="btn rise" style="--d:1" href="#seed">Seed a project</a>
     </div>
     <nav aria-label="More" class="rise" style="--d:2">
-      <a href="../PLAN.md">Design and threat model</a>
-      <a href="../README.md">Full README</a>
+      <a href={base + 'guide/reference/threat-model/'}>Design and threat model</a>
+      <a href={base + 'guide/'}>The full guide</a>
+      <a href={repo}>Source on GitHub</a>
       <a href="#verdicts">What the verdicts mean</a>
       <a href="#top">Back to top</a>
     </nav>
@@ -651,7 +682,7 @@ clients follow on their next pull</pre>
   <div class="big" aria-hidden="true">gitseed</div>
 </footer>
 
-<script>
+<script is:inline>
 (() => {
   const root = document.documentElement;
   root.classList.add('js');

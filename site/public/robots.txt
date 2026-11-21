@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://braveopotato.github.io/GitSeed/sitemap-index.xml
