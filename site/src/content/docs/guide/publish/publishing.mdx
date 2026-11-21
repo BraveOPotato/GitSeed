@@ -1,0 +1,131 @@
+---
+title: "Publish a project"
+description: "Preview with gitseed publish --dry-run, pass the secret scan, confirm the permanent first publish, then push updates with git or gitseed publish as small increments."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Publishing turns your repository into BitTorrent files and a signed manifest, then announces where to find them on the Mainline DHT. Run it from inside the repository, after [creating keys](/GitSeed/guide/publish/keys/) and [running init](/GitSeed/guide/publish/init/).
+
+<Steps>
+
+1. **Preview with a dry run.**
+
+   ```sh
+   gitseed publish --dry-run
+   ```
+
+   ```text
+   publishing 3 refs: main, v1.0, v1.1
+   NOT publishing 2 refs: refs/stash, refs/remotes/origin/main
+   secret scan: clean
+   new segment: 412.0 KiB for default branch + tags (incremental) [dry run]
+   dry run: nothing published
+   ```
+
+   This lists every ref that will go out and every ref that will not, the size of what would be uploaded, and the result of the secret scan. Nothing is stored or announced. Read the list. If a branch is missing, check `include` in `.gitseed`.
+
+2. **Fix anything the scan found.**
+
+   `publish` scans the new commits for keys and tokens. It uses gitleaks if it is installed, and a built-in set of patterns otherwise. The built-in set covers AWS keys, private keys, GitHub, Slack, Stripe and Google tokens, and quoted values assigned to names like `password` or `api_key`.
+
+   ```text
+   error: possible secrets in what you are about to publish FOREVER:
+     AWS access key in config/deploy.sh (commit 3f9a1c2)
+   Remove them from history (and rotate them!), or pass --allow-secrets if these are false positives.
+   ```
+
+   Remove the secret from history, and rotate it. Pass `--allow-secrets` only for false positives.
+
+3. **Publish and confirm.**
+
+   ```sh
+   gitseed publish
+   ```
+
+   The first publish of a project asks you to confirm:
+
+   ```text
+   This publishes gitseed://d7df145e.../myproject PUBLICLY AND PERMANENTLY.
+   Anyone may mirror it; nothing can be unpublished.
+   Type 'yes' to publish forever:
+   ```
+
+   In a script, pass `--yes-forever` to answer it. Later publishes do not ask.
+
+4. **Share the address.**
+
+   ```text
+   published gitseed://d7df145e.../myproject
+     snapshot 9c1e...  seq 1767225600000000  segments 1  refs 3
+   wrote `address` into .gitseed — commit it, so co-maintainers and a future you find the project
+
+     gitseed://d7df145e.../myproject
+
+   Share that address. Anyone can now run:  gitseed clone gitseed://d7df145e.../myproject
+   ```
+
+   Commit the updated `.gitseed`.
+
+5. **Keep seeding.** Your files are only reachable while someone has them. Run `gitseed seed` on a machine that stays online, or ask a friend or seedbox to run `gitseed seed add <address>`. See [Seeding](/GitSeed/guide/seed/seeding/). To make `publish` wait until other peers have actually downloaded the data, use `--wait-seeders N`, which seeds from your machine until N other peers fetched it.
+
+</Steps>
+
+## What goes out
+
+- The refs matched by `include`, branches and tags only.
+- The git history those refs need, as git bundle files. Each bundle is its own torrent.
+- A signed manifest that lists every ref, its commit, the files it needs and the hash of each, plus your description, license and a README excerpt.
+- A signed policy: maintainers, `require_signed`, git signers and proof URLs.
+- Release files, when you use [`gitseed release`](/GitSeed/guide/publish/releases/).
+
+Records pointing at the newest manifest are stored in the Mainline DHT. If the DHT is unreachable, `publish` warns you and mirrors and `gitseed seed` republish the records.
+
+## Updating
+
+After the first publish you have two options:
+
+```sh
+git push gitseed://<key>/myproject main
+```
+
+or just:
+
+```sh
+gitseed publish
+```
+
+`git push` to a `gitseed://` URL works once `git-remote-gitseed` is on your `PATH`. See [Install](/GitSeed/guide/start/install/). Both do the same thing.
+
+Only new history is uploaded, as one small segment. After 20 segments, gitseed compacts them into a new base. A hoster who follows only `main` never stores your feature branches, because each other branch gets its own segment.
+
+## What publish refuses
+
+gitseed refuses things that every client would reject anyway:
+
+- **Moving a published tag.** `tag v1.0 already published at ... — tags are immutable; create a new tag instead`.
+- **Publishing an unsigned tag or commit** when the policy requires signatures, or one signed by a key not in `git_signers`.
+- **Rewriting a published branch** (force-push). This needs `--force`.
+- **Dropping published refs** from the newest snapshot because this checkout is missing them or `include` changed. This also needs `--force`.
+- **Publishing a clone of someone else's project** to a new address. Maintainers publish to the original. Others use `--fork`.
+- **Publishing outside a scoped key's refs.**
+
+## What "permanent" means
+
+Once published, you cannot take the data back. Anyone who downloaded it can keep and re-share it, and nobody, including you, can force them to delete it.
+
+- **Rewriting history does not erase the old history.** `--force` publishes a new snapshot. The older one is still held by anyone who fetched it, and clients treat a rewrite as a warning.
+- **Deleting your repository or key does not unpublish anything.**
+- **`gitseed retract <snapshot>` is advisory.** It asks well-behaved mirrors to stop listing an earlier snapshot. The data may already be copied, and a branch that still contains the secret hands it to every new clone.
+
+If you published a secret, treat it as leaked. Rotate it first. Then remove it from history, run `gitseed publish --force`, and optionally run `gitseed retract <snapshot>`.
+
+:::caution
+Check `--dry-run` output and your `include` list before the first publish. After that, you can add refs, but you cannot take anything out.
+:::
+
+## Next
+
+Ship binaries with [releases](/GitSeed/guide/publish/releases/), and add an [identity proof](/GitSeed/guide/publish/identity-proof/) so users see who you are.

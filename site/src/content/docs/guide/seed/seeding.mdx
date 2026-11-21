@@ -1,0 +1,112 @@
+---
+title: "Seeding projects"
+description: "Follow projects with gitseed seed add, preview with seed dry-run, and run the seed daemon that fetches updates, seeds files and republishes DHT records."
+sidebar:
+  order: 1
+---
+import { Steps } from '@astrojs/starlight/components';
+
+Seeding means keeping a project's files on your disk and serving them to peers. You pick which projects to follow. The daemon does the rest.
+
+You do not need the author's permission. You only need the project's `gitseed://` address.
+
+## Set up a seeder
+
+<Steps>
+
+1. **Follow a project.**
+
+   ```sh
+   gitseed seed add gitseed://<key>/<name>
+   ```
+
+   With no selectors, you follow everything: all branches, all tags and all release files. This writes a `[[follow]]` entry to `seed.toml`. See [seed.toml reference](/GitSeed/guide/seed/seed-config/).
+
+2. **Optionally narrow what you keep.** Large projects often do not need to be mirrored in full.
+
+   ```sh
+   gitseed seed add gitseed://<key>/<name> --refs main --refs 'release/*' --tags 'v2.*'
+   gitseed seed add gitseed://<key>/<other> --tags latest:3 --no-assets
+   ```
+
+3. **Preview a pass.** Nothing is downloaded.
+
+   ```sh
+   gitseed seed dry-run
+   ```
+
+   ```text
+   demo: • would keep 3 refs (4.2 MiB), fetch 4.2 MiB
+   other: ✖ skipped: selected data is 7.1 GiB but max_repo = 5GiB
+   ```
+
+4. **Run the daemon.**
+
+   ```sh
+   gitseed seed
+   ```
+
+   It stays in the foreground and logs to stderr. To run it unattended, see [Running unattended](/GitSeed/guide/seed/unattended/).
+
+</Steps>
+
+## Selectors
+
+Selectors only affect what you keep. They do not change the project.
+
+| Flag | Meaning |
+|---|---|
+| `--refs <pattern>` | Branch pattern. Repeat the flag for several. Default is all branches. |
+| `--tags <rule>` | `all`, `none`, `latest:N` or a glob such as `'v2.*'`. |
+| `--no-assets` | Skip release files (binaries attached to tags). |
+
+Tag rules are explained in [seed.toml reference](/GitSeed/guide/seed/seed-config/#tags-syntax).
+
+If you run `seed add` with no selectors, the follow uses your `[defaults]`. If you run it again for the same address, the old rule is replaced.
+
+:::note
+A host may keep only some branches and tags. A client that asks for a ref you did not keep can fall back to another source. Keep what people actually clone.
+:::
+
+## What the daemon does each pass
+
+The daemon repeats these steps every `interval_minutes` (30 by default).
+
+1. Reads `seed.toml`.
+2. For each followed project, looks up the latest signed records and verifies them. A project that fails verification is **not** updated. You keep what you already have.
+3. Works out which files your rule wants and how much of them is missing.
+4. Skips the project if the selected data is larger than `max_repo`.
+5. Frees unreferenced data with gc if the download would pass `disk_quota`. If it still does not fit, it reports how short you are.
+6. Downloads the missing files and accepts the new snapshot.
+7. Starts seeding new files and stops seeding files nothing wants any more (unfollowed, blocked or evicted).
+8. Runs gc.
+9. Republishes the signed DHT records it knows about, unless the DHT is off. Blocked projects are skipped.
+10. Writes `health.json`, which `GET /health` serves.
+11. Sleeps. It wakes early if `seed.toml` changes.
+
+The daemon also serves the [web UI](/GitSeed/guide/verify/web-ui/) and an HTTP mirror on the `listen` address. Other people can fetch your files from it as a webseed.
+
+Log lines have a timestamp. A project's status line is printed only when it changes:
+
+```text
+2026-11-21 09:14:02 demo: ✔ 3 refs, 4.2 MiB (updated 2h ago), fetched 4.2 MiB
+2026-11-21 09:14:40 seeding 14 files · 31.5 MiB · DHT records republished 2 (failed 0)
+```
+
+## Other seed commands
+
+```sh
+gitseed seed list      # what you follow, rules, stored size, last sync result
+gitseed seed rm <address>
+gitseed seed once      # one pass, no daemon (also runs gc and republishes)
+```
+
+`seed rm` stops following. Run `gitseed gc` afterwards to free the space. To also stop serving and listing a project, use `gitseed block`. See [Capacity and takedowns](/GitSeed/guide/seed/capacity/).
+
+:::tip
+Edit `seed.toml` or run `seed add` while the daemon is running. It picks up the change within about ten seconds and syncs at once.
+:::
+
+## When something goes wrong
+
+Each project's last result appears in `seed list` and in `/health`. For common errors, see [Troubleshooting](/GitSeed/guide/reference/troubleshooting/).

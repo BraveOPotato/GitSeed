@@ -1,0 +1,90 @@
+---
+title: "Install"
+description: "Build gitseed from source with Rust and git 2.34 or newer, link the git-remote-gitseed helper, verify the install, and optionally route traffic through Tor."
+sidebar:
+  order: 2
+---
+import { Steps } from '@astrojs/starlight/components';
+
+gitseed is built from source. There is one binary. The git remote helper is the same binary under a second name.
+
+## Prerequisites
+
+- **git 2.34 or newer** on your `PATH`. gitseed calls the `git` CLI for bundles and signature checks. It does not reimplement git. Run `git --version` to check.
+- **A Rust toolchain** (edition 2024, so a recent stable release). Install it from [rustup.rs](https://rustup.rs).
+- Optional: **gitleaks**. If it is installed, `gitseed publish` uses it for the secret scan in addition to the built-in one.
+- Optional: **Tor** or another SOCKS5 proxy, if you want to hide your IP address.
+
+## Build and link
+
+<Steps>
+
+1. Get the source and build a release binary.
+
+   ```sh
+   cargo build --release
+   ```
+
+2. Put the binary on your `PATH`.
+
+   ```sh
+   ln -s $(pwd)/target/release/gitseed ~/.local/bin/gitseed
+   ```
+
+3. Link it a second time as `git-remote-gitseed`. This lets plain `git clone gitseed://...` and `git push gitseed://...` work.
+
+   ```sh
+   ln -s $(pwd)/target/release/gitseed ~/.local/bin/git-remote-gitseed
+   ```
+
+   The binary decides what to do from the name it was started under. If a name starts with `git-remote-gitseed`, it acts as the remote helper.
+
+4. Check that both are found.
+
+   ```sh
+   gitseed --version
+   which git-remote-gitseed
+   ```
+
+</Steps>
+
+Make sure `~/.local/bin` is in your `PATH`. Use a release build, not a debug build, for anything you leave running.
+
+## Verify the install
+
+Run the tests if you want proof the build is sound:
+
+```sh
+cargo test && tests/e2e.sh && tests/net.sh
+```
+
+`INTERNET=1 tests/net.sh` also exercises the public DHT.
+
+A quick smoke test with no network:
+
+```sh
+gitseed keygen
+gitseed whoami
+```
+
+`whoami` prints your key, its fingerprint, and the state directory.
+
+## Where gitseed keeps data
+
+By default state lives under `~/.local/share/gitseed` (or `$XDG_DATA_HOME/gitseed`). Set `GITSEED_HOME` to use another location. See [Files and directories](/GitSeed/guide/reference/files/).
+
+## Optional: use Tor
+
+Network options go in `~/.local/share/gitseed/config.toml`:
+
+```toml
+proxy = "socks5://127.0.0.1:9050"   # all TCP traffic through Tor
+dht = false                         # also keep UDP (the DHT) off
+```
+
+With `dht = false` you stop using the DHT, so you need a mirror or direct peers to find projects. See [Network and privacy](/GitSeed/guide/seed/network/).
+
+## Next steps
+
+- [Quick start](/GitSeed/guide/start/quickstart/)
+- [Create your keys](/GitSeed/guide/publish/keys/)

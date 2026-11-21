@@ -1,0 +1,157 @@
+---
+title: "Quick start"
+description: "A ten-minute walk-through of gitseed in three roles. Publish a repository, verify and clone it, then seed it so other people can download it."
+sidebar:
+  order: 3
+---
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+This page assumes you have [installed gitseed](/GitSeed/guide/start/install/). Pick your role.
+
+<Tabs>
+<TabItem label="Publish">
+
+<Steps>
+
+1. Create your publishing key and a separate recovery key. Put the recovery key on a USB stick.
+
+   ```sh
+   gitseed keygen --recovery-out /media/usb/recovery.key
+   ```
+
+   If you do not pass `--recovery-out`, the recovery key stays on this machine and gitseed tells you to move it offline. Do that.
+
+2. In your repository, write the config.
+
+   ```sh
+   cd myproject
+   gitseed init --include main --include 'v*'
+   ```
+
+   This writes `.gitseed`. Commit it. It holds no secrets.
+
+3. Preview what will be published.
+
+   ```sh
+   gitseed publish --dry-run
+   ```
+
+   It lists included refs, excluded refs, the size, and the result of the secret scan.
+
+4. Publish.
+
+   ```sh
+   gitseed publish
+   ```
+
+   The first publish asks you to confirm it is permanent. Pass `--yes-forever` to skip the prompt in scripts. When it finishes it prints your address:
+
+   ```text
+   gitseed://<key>/myproject
+   ```
+
+5. Keep the data available. Run `gitseed seed` yourself, or ask a friend or a seedbox to `gitseed seed add` your address. Until another machine holds the data, only you have it.
+
+</Steps>
+
+Later updates are a plain `git push gitseed://<key>/myproject main`, or `gitseed publish` again. See [Publishing](/GitSeed/guide/publish/publishing/).
+
+</TabItem>
+<TabItem label="Verify and clone">
+
+<Steps>
+
+1. Look at the project before you download any code.
+
+   ```sh
+   gitseed verify gitseed://<key>/<name>
+   ```
+
+   You get each branch, tag and release with its signer and status, and a final line `RESULT: OK` or a failure.
+
+2. Check one release. The exit code is 0 when it passes and 2 when it fails.
+
+   ```sh
+   gitseed verify gitseed://<key>/<name> --ref v1.2
+   ```
+
+3. Clone only what that release needs.
+
+   ```sh
+   gitseed clone gitseed://<key>/<name> --ref v1.2
+   ```
+
+   A key you have never seen is `UNKNOWN`. gitseed asks before it accepts it. After you accept, the key is pinned.
+
+4. Check a downloaded release file against the signed tag.
+
+   ```sh
+   gitseed verify-file gitseed://<key>/<name> ./app-1.2.tar.gz
+   ```
+
+5. Later, update with review.
+
+   ```sh
+   gitseed pull
+   ```
+
+</Steps>
+
+See [Verify](/GitSeed/guide/verify/verify/) and [Verdicts](/GitSeed/guide/verify/verdicts/) for what each status means.
+
+</TabItem>
+<TabItem label="Seed">
+
+<Steps>
+
+1. Follow a project. Restrict it if you do not want everything.
+
+   ```sh
+   gitseed seed add gitseed://<key>/<name> --refs main --tags 'latest:3'
+   ```
+
+2. See what a sync would fetch and how big it is.
+
+   ```sh
+   gitseed seed dry-run
+   ```
+
+3. Start the daemon. It fetches updates, seeds, republishes DHT records, and serves the web UI and mirror.
+
+   ```sh
+   gitseed seed
+   ```
+
+4. Set a disk limit in `~/.local/share/gitseed/seed.toml`.
+
+   ```toml
+   disk_quota = "400GiB"
+   max_repo = "5GiB"
+   interval_minutes = 30
+   ```
+
+5. Find the projects that need copies most.
+
+   ```sh
+   gitseed health --needs-me
+   ```
+
+6. Run it unattended.
+
+   ```sh
+   gitseed seed systemd
+   ```
+
+   This prints a systemd user unit. Save it as `~/.config/systemd/user/gitseed.service` and enable it.
+
+</Steps>
+
+Your IP address is visible to peers when you seed. See [Network and privacy](/GitSeed/guide/seed/network/). The [seeding guide](/GitSeed/guide/seed/seeding/) has the full details.
+
+</TabItem>
+</Tabs>
+
+## Next steps
+
+- [Core concepts](/GitSeed/guide/start/concepts/)
+- [CLI reference](/GitSeed/guide/reference/cli/)

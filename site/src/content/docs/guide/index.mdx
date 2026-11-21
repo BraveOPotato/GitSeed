@@ -1,0 +1,26 @@
+---
+title: "gitseed Guide"
+description: "Guide to gitseed, a Rust CLI that publishes git repositories as BitTorrent files and a signed manifest found through the Mainline DHT, with no host to take down."
+sidebar:
+  hidden: true
+tableOfContents: false
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+gitseed publishes a git repository as ordinary BitTorrent files plus a signed manifest. Clients find it through the BitTorrent Mainline DHT or any mirror. Once one other person has your code, no host, registrar or court can remove it, and nobody can silently swap it for something else.
+
+Pick the role that fits you.
+
+<CardGrid>
+  <LinkCard title="I publish code" description="Create keys, write .gitseed, publish, cut releases." href="/GitSeed/guide/publish/keys/" />
+  <LinkCard title="I want to verify what I download" description="Check signers, identity and release hashes before you trust code." href="/GitSeed/guide/verify/verify/" />
+  <LinkCard title="I want to host projects" description="Seed repositories, set quotas, run the daemon unattended." href="/GitSeed/guide/seed/seeding/" />
+  <LinkCard title="Quick start" description="Publish, verify and seed in about ten minutes." href="/GitSeed/guide/start/quickstart/" />
+</CardGrid>
+
+New to the idea? Read the [introduction](/GitSeed/guide/start/introduction/) and [core concepts](/GitSeed/guide/start/concepts/) first.
+
+<CardGrid>
+  <LinkCard title="CLI reference" description="Every command, flag and default." href="/GitSeed/guide/reference/cli/" />
+  <LinkCard title="Threat model" description="What gitseed defends against, and what it does not." href="/GitSeed/guide/reference/threat-model/" />
+</CardGrid>
