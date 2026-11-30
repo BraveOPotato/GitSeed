@@ -1,7 +1,5 @@
 //! Thin wrappers around the `git` CLI. We never parse git objects ourselves.
-use anyhow::{Context, Result, bail};
-use std::collections::BTreeMap;
-use std::path::Path;
+use crate::prelude::*;
 use std::process::{Command, Stdio};
 
 pub fn git(repo: &Path, args: &[&str]) -> Result<String> {
@@ -37,7 +35,7 @@ pub fn list_refs(repo: &Path, include: &[String]) -> Result<BTreeMap<String, Str
     Ok(out
         .lines()
         .filter_map(|l| l.split_once(' '))
-        .filter(|(r, _)| crate::core::ref_ok(r) && include.iter().any(|p| glob(p, r)))
+        .filter(|(r, _)| crate::prelude::ref_ok(r) && include.iter().any(|p| glob(p, r)))
         .map(|(r, s)| (r.to_string(), s.to_string()))
         .collect())
 }
@@ -162,7 +160,7 @@ pub fn verify_sig(repo: &Path, rev: &str, is_tag: bool, allowed_signers: &[Strin
     if allowed_signers.is_empty() {
         return SigStatus::Bad("signed, but the project lists no git signers to check it against".into());
     }
-    let f = crate::core::home().join("tmp").join(format!("allowed_signers.{}", std::process::id()));
+    let f = crate::prelude::home().join("tmp").join(format!("allowed_signers.{}", std::process::id()));
     if std::fs::write(&f, allowed_signers.join("\n") + "\n").is_err() {
         return SigStatus::Bad("cannot write temp file".into());
     }
