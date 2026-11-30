@@ -16,5 +16,6 @@
 pub mod fmt;
 pub mod git;
 pub mod model;
+pub mod net;
 pub mod prelude;
 pub mod store;
