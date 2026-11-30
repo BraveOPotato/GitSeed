@@ -14,6 +14,7 @@
 //! - `index`: mirrors, index dumps, following, the indexer
 //! - `daemon`, `cli`: the long-running host and the command line
 pub mod collab;
+pub mod daemon;
 pub mod fmt;
 pub mod git;
 pub mod index;
