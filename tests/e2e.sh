@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 # End-to-end: developer publishes, user clones/verifies/pulls through a mirror directory,
 # tampering and attacks are rejected. Offline (no DHT). Run: tests/e2e.sh [path/to/gitseed]
-set -euo pipefail
-BIN=$(realpath "${1:-target/debug/gitseed}")
-T=$(mktemp -d)
-PIDS=()
-trap 'for p in "${PIDS[@]}"; do kill $p 2>/dev/null || true; done; [ -n "${KEEP:-}" ] || rm -rf "$T"' EXIT; echo "tmp: $T"
-export GITSEED_NO_DHT=1 GIT_AUTHOR_NAME=dev GIT_AUTHOR_EMAIL=dev@x GIT_COMMITTER_NAME=dev GIT_COMMITTER_EMAIL=dev@x GIT_CONFIG_GLOBAL=/dev/null
+source "$(dirname "$0")/lib.sh" "$@"
+export GITSEED_NO_DHT=1
 dev() { GITSEED_HOME=$T/dev GITSEED_MIRRORS=$T/mirror "$BIN" "$@"; }
 usr() { GITSEED_HOME=$T/usr GITSEED_MIRRORS=$T/mirror "$BIN" "$@"; }
-ok() { echo "  ✔ $*"; }
-fail() { echo "  ✖ $*"; exit 1; }
 
 echo "== developer: keys, repo, signing"
 dev keygen >/dev/null
@@ -175,7 +169,7 @@ grep -q "you cannot publish to $ADDR" "$T/np" && ok "non-maintainer clone refuse
 usr publish --fork --yes-forever >"$T/fork" 2>&1 && grep -q "published gitseed://" "$T/fork" && ! grep -q "$ADDR" "$T/fork" && ok "--fork publishes your own copy under your key"
 
 echo "== static site and plain-file mirror"
-[ -f "$T/mirror/index.html" ] && grep -q "discovery only" "$T/mirror/index.html" && ok "static site has untrusted-mirror banner"
+[ -f "$T/mirror/index.html" ] && grep -q "it can't forge them" "$T/mirror/index.html" && grep -q "could have edited it" "$T"/mirror/p/*.html && ok "static site says it is an untrusted mirror"
 
 echo "== hoster: rules + gc"
 GITSEED_HOME=$T/host GITSEED_MIRRORS=$T/mirror "$BIN" seed add "$ADDR" --refs main --tags latest:1 >/dev/null
