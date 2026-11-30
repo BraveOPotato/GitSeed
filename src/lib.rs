@@ -17,6 +17,7 @@ pub mod fmt;
 pub mod git;
 pub mod model;
 pub mod net;
+pub mod ops;
 pub mod prelude;
 pub mod seed;
 pub mod store;
