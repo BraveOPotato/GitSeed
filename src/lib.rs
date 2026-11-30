@@ -24,3 +24,4 @@ pub mod release;
 pub mod seed;
 pub mod store;
 pub mod trust;
+pub mod web;

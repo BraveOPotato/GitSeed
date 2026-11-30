@@ -1,0 +1,6 @@
+sql.js-httpvfs 0.8.12 (https://github.com/phiresky/sql.js-httpvfs), Apache-2.0.
+Vendored unmodified from the npm package dist/ folder so exported index sites need no CDN.
+sha256:
+02747547b5354312e6db8446c3258f672ec7916817b97292ef4deb6cd0c221e9  index.js
+e48eea05c22fb0a9eee181c249488ac498899d58ccde20c17d223218416ef49d  sqlite.worker.js
+f71cee54ad1d4cccb781aad1fa79aa245a47fd3bd5172bb9f0d0897d47c7df15  sql-wasm.wasm
