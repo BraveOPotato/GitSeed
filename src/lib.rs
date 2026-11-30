@@ -28,3 +28,6 @@ pub mod seed;
 pub mod store;
 pub mod trust;
 pub mod web;
+
+#[cfg(test)]
+mod fuzz;
