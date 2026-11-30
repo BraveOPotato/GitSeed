@@ -16,6 +16,7 @@
 pub mod collab;
 pub mod fmt;
 pub mod git;
+pub mod index;
 pub mod model;
 pub mod net;
 pub mod ops;
