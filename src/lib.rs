@@ -13,6 +13,7 @@
 //! - `web`: pages and the HTTP server
 //! - `index`: mirrors, index dumps, following, the indexer
 //! - `daemon`, `cli`: the long-running host and the command line
+pub mod collab;
 pub mod fmt;
 pub mod git;
 pub mod model;
