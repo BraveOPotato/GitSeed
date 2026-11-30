@@ -76,20 +76,20 @@ If an attacker controls your computer, they control your keys and your client's 
 
 ## Known limitations
 
-These are in the design but not built yet:
+Built since the first release of this guide: the [BEP51 crawl](/GitSeed/guide/seed/indexes/#run-an-indexer), record gossip between hosts, [archive dumps](/GitSeed/guide/seed/indexes/#archive-dumps), the [reproducible, threshold-attested release pipeline](/GitSeed/guide/reference/supply-chain/), fuzzing of every parser, and [issues and patches](/GitSeed/guide/publish/collaboration/).
 
-- the BEP51 DHT crawler for discovery with no input
-- swarm gossip of records, which would resist DHT eclipse attacks
-- archive dumps
-- a reproducible, threshold-signed release pipeline for the gitseed binary itself, so you must trust the binary you build
-- fuzzing of the manifest, bencode and bundle parsers
-- collaboration features such as issues and patches
+How some of them differ from the design:
+
+- **Gossip** does not use a BEP10 message inside BitTorrent connections (the BitTorrent library has no hook for one). Public hosts announce their HTTP port on a per-project DHT rendezvous, in a different part of the keyspace than the records, and clients swap signed records with them. An attacker who eclipses a record's DHT lookup must also eclipse the rendezvous, every mirror and every index dump.
+- **The index record** is a BEP44 item pointing at the signed `dump.json`. Its value is gitseed's JSON pointer, not BEP46's bencoded infohash, so generic BEP46 clients cannot follow it. Any BitTorrent client can still download `dump.torrent`.
+- **Dependencies** are pinned and built `--locked`, but not vendored or audited with `cargo vet`.
 
 Other limits to know:
 
-- Identity proofs must be served at exactly `https://<domain>/.well-known/gitseed`. Pages that anyone can comment on are not accepted.
+- Identity proofs must be `https://<domain>/.well-known/gitseed` or a `dns:<domain>` TXT record. Pages that anyone can comment on are not accepted.
+- Issues and patches from forks are signed only by the fork's key. Their author names are claims.
 - Retraction is advisory.
-- Mirror indexes are static folders today, not torrents.
+- An index can hide projects. Follow several, and keep the crawl as a fallback.
 
 ## Practical advice
 

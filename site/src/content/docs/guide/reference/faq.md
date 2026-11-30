@@ -13,7 +13,7 @@ A CLI that publishes a git repository as BitTorrent files plus a signed manifest
 
 ### Is it a GitHub replacement?
 
-For hosting and distributing code, yes. It has no accounts, stars, CI, web editor or private repositories. A "pull request" is publishing a fork. Issues and patches are not built.
+For hosting and distributing code, yes. It has no accounts, stars, CI, web editor or private repositories. A "pull request" is a patch on your fork: see [issues, patches and forks](/GitSeed/guide/publish/collaboration/).
 
 ### Do I need a server?
 
@@ -97,4 +97,8 @@ For each followed project, gc keeps the latest default branch, the first-ever sn
 
 ### Is the DHT crawler built?
 
-No. The BEP51 crawler, swarm gossip, archive dumps, and the signed release pipeline for the binary are not built yet. See the [threat model](/GitSeed/guide/reference/threat-model/).
+Yes. An indexer with `crawl = true` finds projects on the DHT with no announce. Record gossip, archive dumps, the threshold-attested release pipeline and issues and patches are built too. See the [threat model](/GitSeed/guide/reference/threat-model/#known-limitations) for how they differ from the design.
+
+### How do I search everything?
+
+Follow one or more indexes: `gitseed index follow <key or URL>`. Search then works offline. See [indexes](/GitSeed/guide/seed/indexes/).

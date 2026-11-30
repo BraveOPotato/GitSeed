@@ -43,6 +43,10 @@ See [exit codes](/GitSeed/guide/reference/exit-codes/) for details.
 | `GITSEED_TRUST_NEW_KEY` | Remote helper: accept an unknown key |
 | `GITSEED_ACCEPT_WARNINGS` | Remote helper: accept updates with warnings or rewritten history |
 | `GITSEED_YES_FOREVER` | Remote helper: confirm a first publish on push |
+| `GITHUB_TOKEN` | `import-github`: GitHub API token, to avoid the anonymous rate limit |
+| `GITSEED_BUILD_INFO` | `attest`: build description to record (default: `rustc -V` and the source commit) |
+| `GITSEED_CRAWL_EXTRA` | Indexer: comma list of infohashes to check as if the DHT crawl had sampled them (testing) |
+| `GITSEED_FUZZ_ITERS`, `GITSEED_FUZZ_SEED` | `cargo test`: iterations per fuzz target (default 3000) and the generator seed |
 
 :::note
 The git config key `gitseed.delay` (hours) sets the waiting period for [`pull`](#pull). `gitseed.address` is written by `init --address`.
@@ -318,7 +322,7 @@ gitseed search <QUERY...>
 gitseed search static site generator
 ```
 
-Results flag `[trusted]` keys and show how many publishers share the same code. Use [`import`](#import) to learn more projects.
+Results flag `[trusted]` keys and show how many publishers share the same code. Use [`import`](#import) or [`index follow`](#index-follow) to learn more projects.
 
 ## seed
 
@@ -348,6 +352,14 @@ gitseed seed add <ADDRESS> [OPTIONS]
 
 ```sh
 gitseed seed add gitseed://<key>/hello --refs main --tags latest:3
+```
+
+### seed approve
+
+Let a quarantined publisher's projects be hosted by `[[rule]]` entries and `adopt`.
+
+```sh
+gitseed seed approve <KEY-PREFIX | ADDRESS>
 ```
 
 ### seed rm
@@ -443,12 +455,13 @@ gitseed health [--needs-me]
 Delete stored data no rule needs any more. See [capacity](/GitSeed/guide/seed/capacity/).
 
 ```sh
-gitseed gc [--dry-run]
+gitseed gc [--dry-run] [--to-quota]
 ```
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
 | `--dry-run` | flag | off | Report what would be freed |
+| `--to-quota` | flag | off | While over `disk_quota`, also evict automatic follows (rules, `adopt`) that are not pinned: first their rule data, then their survival floor. Pinned projects keep their floor. |
 
 ## block
 
@@ -471,7 +484,7 @@ gitseed unblock <ADDRESS>
 Write a self-contained mirror (static website plus data) to a directory. See [mirrors](/GitSeed/guide/seed/mirrors/).
 
 ```sh
-gitseed export <DIR> [ADDRESS...] [--site <true|false>]
+gitseed export <DIR> [ADDRESS...] [--site <true|false>] [--all] [--archive SIZE]
 ```
 
 | Arg / flag | Value | Default | Description |
@@ -479,6 +492,10 @@ gitseed export <DIR> [ADDRESS...] [--site <true|false>]
 | `DIR` | path | required | Output directory |
 | `ADDRESS` | gitseed:// | none | Projects to include. Repeatable |
 | `--site` | true/false | `true` | Include the static website |
+| `--all` | flag | off | Also list projects only known from imported or followed indexes |
+| `--archive` | size | none | Embed the latest default-branch data of each project up to this size, e.g. `50MiB` |
+
+Every export also writes `index.sqlite`, a full-text database the search page queries in place. See [indexes](/GitSeed/guide/seed/indexes/).
 
 ```sh
 gitseed export /media/usb/mirror --site false
@@ -518,4 +535,125 @@ gitseed serve [--listen ADDR]
 
 ```sh
 gitseed serve --listen 127.0.0.1:9000
+```
+
+## index
+
+Follow, update and mirror other people's indexes. See [indexes](/GitSeed/guide/seed/indexes/).
+
+### index follow
+
+```sh
+gitseed index follow <KEY | URL | DIR> [--from URL|DIR]... [--archive]
+```
+
+| Arg / flag | Value | Default | Description |
+| --- | --- | --- | --- |
+| `KEY` | hex | required | The index's key, or a URL or folder serving its dump (the key is then read from the signed `dump.json`) |
+| `--from` | URL or dir | none | Where the dump is served. Optional when the DHT record and the swarm are reachable. Repeatable |
+| `--archive` | flag | off | Also seed every project whose latest data the dump carries |
+
+### index unfollow, index list, index update
+
+`unfollow <KEY>` stops following and deletes the local copy. `list` shows followed indexes and their dump dates. `update` updates them all now (`gitseed seed` also does this every cycle).
+
+### index search
+
+```sh
+gitseed index search <QUERY...>
+```
+
+Full-text search over the followed indexes' `index.sqlite`. Local only.
+
+### index mirror
+
+```sh
+gitseed index mirror <KEY | URL> [--from URL|DIR]... [--listen ADDR] [--archive]
+```
+
+Follow an index, keep it current, seed its torrent, and serve it as a public static mirror. `--listen` defaults to `0.0.0.0:7881`.
+
+## indexer
+
+Run an indexer. It collects projects from announces, other indexes, this machine's seeds and an optional DHT crawl, verifies each one, and publishes a signed dump. Settings live in `indexer.toml`. See [indexes](/GitSeed/guide/seed/indexes/#run-an-indexer).
+
+```sh
+gitseed indexer [--once]
+```
+
+| Flag | Value | Default | Description |
+| --- | --- | --- | --- |
+| `--once` | flag | off | One pass, no server |
+
+## announce
+
+Tell indexers about a project. `publish` does this by itself when `announce` is set in `config.toml`.
+
+```sh
+gitseed announce [ADDRESS] [--to URL]...
+```
+
+## attest
+
+Sign that release files are exactly what you built. The `.attest` files are written next to the inputs. Publish them with `gitseed release <TAG> <files>`. See [the gitseed release pipeline](/GitSeed/guide/reference/supply-chain/).
+
+```sh
+gitseed attest <TAG> <FILES...> [--address ADDR] [--key NAME]
+```
+
+## self-update
+
+Replace this binary with the newest signed release of the gitseed project, after showing who attested it. Refuses unless at least `release_threshold` maintainers attested the file. Never runs by itself.
+
+```sh
+gitseed self-update [--from ADDRESS] [--yes]
+```
+
+`--from` is remembered as `self_update` in `config.toml`.
+
+## issue
+
+Issues on the project's `gitseed/issues` branch and on every known fork's. See [collaboration](/GitSeed/guide/publish/collaboration/).
+
+```sh
+gitseed issue new <TITLE> [-m BODY]
+gitseed issue list [ADDRESS] [--all]
+gitseed issue show <ID> [ADDRESS]
+gitseed issue comment <ID> -m TEXT
+gitseed issue close <ID> [-m TEXT]
+gitseed issue reopen <ID> [-m TEXT]
+```
+
+## patch
+
+```sh
+gitseed patch send <RANGE> [--title T] [-m TEXT]
+gitseed patch list [ADDRESS] [--all]
+gitseed patch apply <ID> [ADDRESS]
+```
+
+`send` records the commits in `RANGE` (for example `main..my-fix`) on your branch. `apply` runs `git am`.
+
+## forks
+
+List other publishers of the same history, ranked by key continuity (trust, first seen, snapshot chain length), never by recency or seeders.
+
+```sh
+gitseed forks [ADDRESS]
+```
+
+## pull-from
+
+Fetch a branch of another publisher into `refs/remotes/<key-prefix>/<branch>` for review.
+
+```sh
+gitseed pull-from <ADDRESS> <BRANCH>
+```
+
+## import-github
+
+Copy a GitHub repository's issues and pull requests, with comments, onto the `gitseed/issues` branch.
+
+```sh
+gitseed import-github <OWNER/REPO>
 ```

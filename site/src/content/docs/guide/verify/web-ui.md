@@ -31,8 +31,11 @@ The web UI runs inside your own gitseed client. It resolves projects, fetches da
 | `/rss.xml` | RSS feed of magnet links for BitTorrent clients. |
 | `/health` | Seeder status from the last daemon run, as JSON (`{}` if there is none). |
 | `/blobs/<sha>` | A stored file by its sha256, so peers and webseeds can download it. |
+| `/p/<key>.<name>/tree?ref=…&path=…` | Files of a published branch or tag, from the verified local copy. Also `blob`, `log` and `commit` pages. |
+| `/records/<key>.<name>` | Signed records for that project, for gossip with other hosts. |
+| `/api/records` | POST: other hosts hand over signed records. Kept only if valid, newer, and about a known project. |
 
-The last four are for tools and mirrors. For reading, use the first two.
+The browser pages show only refs the signed snapshot lists, and only what this machine has downloaded. The project page links to them from each branch and tag. `/index.json`, `/rss.xml`, `/health`, `/blobs/`, `/records/` and `/api/records` are for tools and mirrors.
 
 ### The home page
 
@@ -42,13 +45,14 @@ It lists projects from your clones, seed rules and any index you imported. You c
 
 For a project, the page shows:
 
-- A one-line verdict at the top: green "Published by the owner of …", amber "Same publisher you trusted before" or "Unknown publisher", or red "Verification FAILED — do not use this code".
+- The publisher's seed-head glyph: a drawing made from every byte of the key. Two keys that share their first characters look nothing alike, so a lookalike key stands out. It is a visual aid, not proof.
+- A one-sentence verdict on a coloured band: mint "Published by the owner of …", orange "Same publisher you trusted before" or "Unknown publisher", or red "Verification failed. Do not use this code."
 - The key fingerprint, the maintainers and the signature requirement, plus each identity proof and whether it checked out.
 - Failures and warnings, as in the terminal.
-- A table of releases, tags and branches with the same `VERIFIED`, `SIGNED`, `UNSIGNED`, `UNVERIFIED` and `FAIL` badges, and a ready-made `gitseed clone … --ref …` command for each row. Release files are listed under their tag with their hashes.
-- Other publishers of the same history, with lookalike flags.
-- A "Get and verify" block with `clone`, `verify` and `verify-file` commands.
-- A "Host it" button that adds the project to your seed list. It only works from your own machine, and it needs a secret token that gitseed stores in its data directory.
+- A table of releases, tags and branches with the same verdicts as the terminal (Verified, Signed, Unsigned, Signed by an unlisted key, Failed), links to its files and history, and a button that copies `gitseed clone … --ref …` for that row. Release files are listed under their tag with their hashes.
+- Other publishers of the same history, each with its own glyph to compare, and lookalike flags.
+- `verify` and `verify-file` commands, each with a copy button.
+- A "Seed this project" button that adds the project to your seed list. It only works from your own machine, and it needs a secret token that gitseed stores in its data directory.
 - A README excerpt.
 
 Per-ref status shows only for refs your machine has already downloaded. Otherwise the row says "not downloaded yet". Run `gitseed verify <address>` or `gitseed clone` to fetch and check them.
@@ -71,7 +75,7 @@ Keep it on `127.0.0.1` unless you want others to reach it.
 
 - On `127.0.0.1`, only your machine can connect. This is the safe default.
 - If you set `--listen 0.0.0.0:7878`, anyone who can reach your machine can browse the pages and download blobs.
-- Requests that do not come to `127.0.0.1`, `localhost` or `[::1]` get the "public mirror" view. That view does not offer the "Host it" button and is labelled as a discovery page. The follow action is refused for them.
+- Requests that do not come to `127.0.0.1`, `localhost` or `[::1]` get the "public mirror" view. That view does not offer the "Seed this project" button, and its verdict band says the page comes from a mirror that could have edited it. The follow action is refused for them.
 
 Exposing the server on purpose is how you run a public HTTP mirror and webseed. That is what `gitseed seed` does when its `listen` setting is `0.0.0.0:7878`. See [Mirrors](/GitSeed/guide/seed/mirrors/) and [Seed configuration](/GitSeed/guide/seed/seed-config/). If you do that, put it behind a firewall rule or a reverse proxy you control, and remember that what you serve is publicly visible.
 

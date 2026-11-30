@@ -51,18 +51,17 @@ These parts work and are covered by tests:
 - webseeds and HTTP mirrors, `export` and `import`, and SOCKS proxy support (for example through Tor)
 - a local web UI (`gitseed serve`)
 
-## What is not built yet
+- [indexes](/GitSeed/guide/seed/indexes/): `gitseed indexer` with announces, a BEP51 DHT crawl and archive dumps; a full-text `index.sqlite` with a static search site that queries it in place; signed dumps published as torrents under the indexer's key; `index follow` and `index mirror`
+- record gossip between hosts, so a DHT eclipse alone cannot hide updates
+- [issues and patches](/GitSeed/guide/publish/collaboration/) on a `gitseed/issues` branch, gathered from forks; `forks`, `pull-from` and `import-github`
+- a [reproducible, threshold-attested release pipeline](/GitSeed/guide/reference/supply-chain/) and `self-update`
+- hosting rules by publisher or project with fork limits, quarantine of new publishers, `disk_reserve`, an upload schedule and a monthly cap
+- DNS identity proofs, a file and commit browser in the web UI, and fuzzing of every parser
 
-Do not rely on these. They are in the design but not in the code.
+## Not built
 
-- the BEP51 DHT crawler, so projects are not discoverable with no input at all
-- swarm gossip of records between peers
-- archive dumps
-- the reproducible, threshold-signed release pipeline for the gitseed binary itself
-- fuzzing of the parsers
-- collaboration features such as issues and patches
-
-The index is also simpler than designed. It is a static mirror folder that `gitseed export` writes and `gitseed import` reads. It is not yet published as a torrent.
+- Dependencies are not vendored or audited with `cargo vet`.
+- Gossip runs over HTTP between hosts found on the DHT, not as a BitTorrent extension message. The index record is not in BEP46's binary format. See the [threat model](/GitSeed/guide/reference/threat-model/#known-limitations).
 
 :::caution
 Seeding exposes your IP address to peers, as with any BitTorrent client. See the [threat model](/GitSeed/guide/reference/threat-model/).

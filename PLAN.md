@@ -1,28 +1,55 @@
 # gitseed: a P2P GitHub alternative built to survive takedowns
 
-## Status (2026-11-20)
+## Status (2026-11-27)
 
-**Built and tested:** Phases 0–3, plus most of Phase 4: webseeds and HTTP,
-import/export, and onion via SOCKS. These are in `src/`, `tests/e2e.sh` and
-`tests/net.sh`. User docs are in [README.md](README.md).
+**Built and tested:** Phases 0–5. Code in `src/`; tests in `cargo test` (unit tests plus mutation
+fuzzing), `tests/e2e.sh`, `tests/index.sh`, `tests/collab.sh` and `tests/net.sh` (BitTorrent, HTTP,
+the remote helper, the web UI, and a private loopback DHT for gossip, index records and the crawl).
+User docs are in [README.md](README.md) and the guide in `site/`.
+
+Added on 2026-11-27, closing every item that was still open:
+- **The index (§3.6):** `index.sqlite` (FTS5) in every export; a static search site that queries it
+  in place with HTTP range requests (vendored sql.js-httpvfs, embedded-list fallback for `file://`
+  and hosts without range support); `gitseed indexer` (announces with per-key/per-project rate limits
+  and a per-key project cap, union of other indexes, local seeds, BEP51 crawl, root-commit checks,
+  open blocklist); signed dumps (`dump.json` + one multi-file torrent) under a BEP44 record of the
+  indexer's key; `index follow / unfollow / list / update / search / mirror`; `announce`. Dumps
+  carry DHT bootstrap nodes and records; followed dumps are offline sources for clone.
+- **Phase 4:** record gossip between hosts; the BEP51 crawler; archive dumps (`archive_max_repo`,
+  `index follow --archive`); the §6 pipeline (`scripts/build-release.sh`, verified byte-identical
+  across checkout paths; `attest`; `release_threshold` in the policy; `self-update`; binaries in
+  dumps via `self_project`); fuzzing of every hostile-input parser (it found a crash in `fpr` on
+  short keys quoted by proof pages); the file and commit browser; DHT routing-table persistence.
+- **Phase 5:** issues and patches as files on a `gitseed/issues` orphan branch, gathered from the
+  project and every known fork; `forks`, `pull-from`, `import-github`.
+- **Persona items that were missing:** `seed.toml` `[[rule]]` by publisher or project with
+  `forks = true | "top:N"`, `pin`, per-rule `max_repo`; quarantine of new publishers and
+  `seed approve`; `disk_reserve`; `schedule` and `monthly_up`; `gc --to-quota`; DNS TXT proofs
+  (`dns:<domain>`).
 
 Some details differ from the plan below:
 - **One torrent per file.** Each segment, release file and signed doc is its
   own deterministic single-file torrent, instead of one padded torrent per
   snapshot. Unchanged files therefore dedupe across snapshots automatically.
-- **Index distribution.** The index is a static mirror folder that `export`
-  writes and `import` reads. It isn't yet published as a BEP46 torrent.
+  (Index dumps are one multi-file torrent, so plain clients can fetch a whole site.)
+- **Gossip** is not a BEP10 message (librqbit has no extension hook). Public hosts announce their
+  HTTP port on a per-project BEP5 rendezvous (`sha1("gitseed-gossip-v1:" + address)`, a different
+  keyspace region than the records) and swap signed records over HTTP: pull, then push what the
+  peer lacks.
+- **The index record** is BEP44 with gitseed's JSON pointer (`dump.json` sha256 + its infohash),
+  not BEP46's bencoded `ih`, so generic BEP46 clients cannot follow it.
+- **The crawler** cannot rely on an `x-gitseed` info-dict marker (one torrent per file). It keeps
+  sampled torrents that are a single small file named by its sha256, downloads those, and keeps
+  signed manifests and policies.
+- **Issues/patches** are plain files on a branch, not git-bug objects; GitHub issues are imported
+  onto that branch rather than into `assets/issues.json`.
 - **Release files** are pinned by sha256 in the signed tag message, which
   `gitseed release` writes.
-- **Proofs** must be exactly `https://<domain>/.well-known/gitseed`.
+- **Proofs** must be exactly `https://<domain>/.well-known/gitseed` or `dns:<domain>`.
 
-**Not built yet:**
-- the BEP51 DHT crawler,
-- swarm gossip of records,
-- archive dumps,
-- the reproducible/threshold-signed release pipeline (§6),
-- fuzzing,
-- Phase 5 (collaboration).
+**Not built:** vendoring and `cargo vet` auditing of dependencies (they are pinned by `Cargo.lock`
+and builds use `--locked`), and proof of work for new keys at indexers (§3.6 "an option if spam
+grows").
 
 Review rounds with the four personas, final scores: the adversary found no way
 to take a project down or silently replace it, the developer scored 8/10, the
@@ -450,9 +477,11 @@ defences:
 | Local web and daemon | `axum` | Already in rqbit's dependency tree |
 | Static site | Plain HTML/CSS plus small JS (sql.js-httpvfs) | No build step |
 
-**Layout:** one crate and one binary. `git-remote-gitseed` is the same binary,
-chosen by `argv[0]`. Modules: `keys`, `policy`, `snapshot`, `swarm`, `dht`,
-`trust`, `seed`, `index`, `web`.
+**Layout:** one crate (a library plus a thin binary). `git-remote-gitseed` is the
+same binary, chosen by `argv[0]`. Layered modules, each using only those before it
+(enforced by `tests/layering.rs`): `model`, `store`, `fmt`, `git`, `net`, `trust`,
+`seed`, `ops`, `collab`, `release`, `web`, `index`, `daemon`, `cli`. See the README's
+"Code layout".
 
 ---
 

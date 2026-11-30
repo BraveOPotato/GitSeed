@@ -38,7 +38,7 @@ To publish your own copy, say so with `gitseed publish --fork`. Your copy gets y
 
 ## Lookalike keys
 
-An attacker can generate keys until one starts with the same characters as a real author's key. People often compare only the first few characters. gitseed flags this: two different keys whose first four hex characters match show `⚠ LOOKALIKE KEY` (`LOOKALIKE KEY` in the web view).
+An attacker can generate keys until one starts with the same characters as a real author's key. People often compare only the first few characters. gitseed flags this: two different keys whose first four hex characters match show `⚠ LOOKALIKE KEY` ("Lookalike key" in the web view, where each publisher's seed-head glyph also makes the difference visible).
 
 When you see it, compare the whole fingerprint, not the start. Always copy the address from the author's own site or README.
 

@@ -61,7 +61,12 @@ It creates `keys/`, `blobs/`, `projects/`, `records/` and `tmp/` on first use.
 | `seed.toml` | Seeder rules. See [seed.toml reference](/GitSeed/guide/seed/seed-config/). | You edit it. |
 | `config.toml` | Network settings. See [Network settings](/GitSeed/guide/seed/network/). | You edit it. |
 | `blocked.txt` | One blocked address per line. `#` starts a comment. | Deleting it unblocks. |
-| `catalog.json` | Projects learned from imported mirrors, not trusted. | Yes. |
+| `catalog.json` | Projects learned from imported mirrors, followed indexes, announces and crawls, not trusted. | Yes. |
+| `indexes.toml`, `indexes/<key>/` | Followed indexes and a verified local copy of each dump. Each copy is also an offline mirror. | Yes (`gitseed index update` refetches). |
+| `indexer.toml`, `indexer/site/` | Settings and output of `gitseed indexer`. | The site is rebuilt every pass. |
+| `dht-nodes.txt` | DHT nodes remembered from earlier runs and from index dumps, used to bootstrap. | Yes. |
+| `traffic.json` | Bytes uploaded this month, for `monthly_up`. | Yes. |
+| `crawl-seen.txt` | Infohashes the crawler already checked. | Yes. |
 | `health.json` | Last daemon pass, served at `/health`. | Yes. |
 
 :::danger
@@ -77,7 +82,10 @@ Moving the data directory moves everything: copy it, then set `GITSEED_HOME`. Th
 ```text
 <dir>/index.json
 <dir>/blobs/<sha256>
-<dir>/index.html and <dir>/p/<key>.<name>.html   (unless --site false)
+<dir>/index.sqlite                                (FTS5 full-text index, read in place by the search page)
+<dir>/index.html, search.js, search-data.js, sqljs/ and p/<key>.<name>.html   (unless --site false)
+<dir>/dump.json and dump.torrent                    (indexer dumps only: the signed file list and its torrent)
+<dir>/bin/                                          (indexer dumps with self_project: the gitseed release files)
 ```
 
 ## Environment variables

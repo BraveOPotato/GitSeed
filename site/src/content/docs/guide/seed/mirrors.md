@@ -93,7 +93,7 @@ rusty-http  d7df-145e-4e61  [trusted]
     gitseed://d7df.../rusty-http
 ```
 
-Search is offline. It looks at projects you have cloned, followed or imported. Every word must appear in the name, description, topics or README.
+Search is offline. It looks at projects you have cloned, followed or imported, and at [indexes you follow](/GitSeed/guide/seed/indexes/). Every word must appear in the name, description, topics or README.
 
 Results are ordered by trust, then by which key your machine saw first. Never by date or by claims, because both are free to fake. If several publishers share the same code, the line says how many.
 

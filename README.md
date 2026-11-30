@@ -74,10 +74,22 @@ Every client fetches the page itself and then shows the result as "published by
 the owner of <your-domain>". Pages that anyone can comment on are not accepted
 as proof.
 
+**Issues and patches** live on a `gitseed/issues` branch, published with the code.
+Contributors file them on their own fork; every client gathers them from the
+project and every fork it knows:
+```sh
+gitseed issue new "crash on empty input" -m "…" && gitseed publish --fork   # contributor
+gitseed patch send main..my-fix && gitseed publish --fork
+gitseed issue list ; gitseed patch apply <id> ; gitseed issue close <id>   # maintainer
+gitseed forks ; gitseed pull-from gitseed://<their key>/tool my-fix
+```
+
 **Moving from GitHub:**
 - Before turning on `--require-signed`, run `gitseed init`. Existing unsigned
   tags are listed in `unsigned_ok` and marked as legacy.
 - Add the `gitseed://…` address to your GitHub README so users can find it.
+- `gitseed import-github owner/repo` copies issues and pull requests, with
+  comments, onto the `gitseed/issues` branch.
 
 ## Cautious users: verify
 
@@ -163,7 +175,8 @@ gitseed seed systemd           # unit file for running unattended
 gitseed health --needs-me      # projects with the fewest copies in the swarm
 gitseed seed adopt 20GiB       # automatically host the least-seeded projects you know
 gitseed block gitseed://…      # stop hosting one project (e.g. after a takedown request) and free its space
-gitseed gc                     # free data no rule needs
+gitseed gc                     # free data no rule needs (--to-quota: also evict unpinned automatic follows)
+gitseed seed approve <key>     # host a publisher that rules/adopt quarantined
 gitseed seed rss               # RSS of magnet links (with webseeds) for qBittorrent; also served at /rss.xml
 gitseed seed import-blobs ~/Downloads   # adopt files a plain torrent client downloaded
 ```
@@ -175,6 +188,10 @@ disk_quota = "400GiB"          # never fetch past this
 max_repo = "5GiB"              # skip any single project larger than this
 interval_minutes = 30
 listen = "127.0.0.1:7878"      # "0.0.0.0:7878" makes you a public HTTP mirror/webseed too
+disk_reserve = "20GiB"         # always leave this much of the disk free
+new_publishers = "quarantine"  # rule/adopt-followed projects of unapproved keys: signed documents only
+schedule = "01:00-07:00 full; else 25%"   # upload speed by UTC time (percent of up_kbps)
+monthly_up = "2TiB"            # stop uploading for the rest of the month after this
 [defaults]
 refs = ["*"]
 tags = "all"                   # all | none | latest:N | glob
@@ -184,6 +201,10 @@ address = "gitseed://…/demo"
 refs = ["main"]
 tags = "latest:3"
 assets = false
+[[rule]]                       # follow by project (and its forks) or by publisher
+match = "project:a1b2c3d4"
+forks = "top:5"                # false | true | "top:N", ranked by key continuity
+pin = true                     # gc --to-quota never evicts its survival floor
 ```
 
 **The daemon:**
@@ -215,21 +236,68 @@ address. Use a VPN, seedbox or proxy if that matters where you live.
 ## Mirrors and the index (the "site")
 
 ```sh
-gitseed export /srv/www/gitseed        # static website + index.json + data; serve with any web server
+gitseed export /srv/www/gitseed        # static website + index.sqlite + index.json + data; serve with any web server
 gitseed import https://mirror.example/ # learn every project a mirror lists (also works from a folder or USB stick)
 gitseed search rust http               # search what you know, offline
+
+gitseed indexer                        # collect (announces, other indexes, a BEP51 DHT crawl), verify, publish a signed dump
+gitseed announce --to https://index.example/          # or `announce = [...]` in config.toml: publish announces itself
+gitseed index follow https://index.example/           # keep a verified local copy: offline search, offline clone source
+gitseed index follow <index key>                      # later: DHT record -> dump.json -> dump.torrent, no URL needed
+gitseed index mirror <index key> --listen 0.0.0.0:7881   # re-serve and seed it
 ```
 
-- An exported folder is a complete mirror: a searchable static site, every
-  signed document, and all the data needed to clone.
+- An exported folder is a complete mirror: a static site whose search page
+  queries `index.sqlite` (FTS5) in place with HTTP range requests, every signed
+  document, and all the data needed to clone.
+- An indexer signs its folder as a dump (`dump.json` lists every file's sha256),
+  publishes it as one torrent, and points a DHT record under its own key at it.
+  Followers check every file before using a new dump, seed it, and remember the
+  DHT bootstrap nodes it carries.
+- An archive dump (`archive_max_repo` in `indexer.toml`) also carries the latest
+  default-branch data of small projects. `index follow --archive` seeds all of them.
+- Public hosts also gossip signed records over HTTP, found through a DHT
+  rendezvous per project, so an eclipsed DHT lookup alone cannot hide an update.
 - You can copy it anywhere, such as a cheap host, an onion service or a USB
   stick.
 - `gitseed import` from that folder works just like `import` from a URL.
 - Mirrors can hide projects but cannot forge them, so importing from several
   mirrors defeats censorship.
 
+## The gitseed binary itself
+
+```sh
+scripts/build-release.sh                       # reproducible: same commit + toolchain = same bytes
+gitseed attest v0.2.0 dist/gitseed-x86_64-linux   # each builder signs what they got
+gitseed release v0.2.0 dist/gitseed-x86_64-linux dist/*.attest
+gitseed self-update --from gitseed://<key>/gitseed  # needs release_threshold attestations; shows signers; asks
+```
+
+## Code layout
+
+One library crate (`src/lib.rs`) and a thin binary (`src/main.rs`). Modules are layered: each one
+uses only those listed before it, and `tests/layering.rs` fails if that ever stops being true.
+
+| Module | What it holds |
+|---|---|
+| `model/` | Data formats and their validation: addresses, policies, manifests, records, dumps, attestations. No I/O. |
+| `store/` | This machine's files: blobs, keys, pins, records, the catalog, the blocklist, and `StoreFile` (locked, atomic settings files). |
+| `fmt.rs`, `git.rs` | Formatting; the `git` CLI. |
+| `net/` | Transports: the DHT, BitTorrent, mirrors, record gossip, bencode. |
+| `trust/` | Resolving a project, identity proofs, per-ref verdicts, typed failures, release attestations. |
+| `seed/` | Hosting rules, quotas and limits, gc, sync passes. |
+| `ops/` | Publish, clone, pull, verify. |
+| `collab/`, `release.rs` | Issues and patches; the binary's own releases. |
+| `web/` | Pages (CSS and scripts live in `assets/`) and the HTTP server. |
+| `index/` | Mirrors, `index.sqlite`, the search site, dumps, following, the indexer, the DHT crawl. |
+| `daemon.rs`, `cli/` | `gitseed seed`; argument parsing, one file per group of commands, the git remote helper. |
+
 ## Tests
 
 ```sh
-cargo test && tests/e2e.sh && tests/net.sh      # INTERNET=1 tests/net.sh also uses the public DHT
+cargo test                     # unit tests, the layering check, and mutation fuzzing of every parser (GITSEED_FUZZ_ITERS=100000 for more)
+tests/e2e.sh && tests/index.sh && tests/collab.sh && tests/net.sh   # net.sh runs a private loopback DHT
+INTERNET=1 tests/net.sh        # also uses the public DHT
 ```
+
+The shell suites share `tests/lib.sh` (setup, `ok`/`fail`/`waitfor`, and `free_block` for ports).

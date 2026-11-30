@@ -33,7 +33,12 @@ bootstrap = ["198.51.100.4:6881"]
 | `down_kbps` | integer | none | Download limit in KiB/s. No limit if unset. |
 | `mirrors` | list | `[]` | Mirrors to try: `http(s)://` URLs or local folders. |
 | `peers` | list | `[]` | `ip:port` peers to always try. |
-| `bootstrap` | list | public nodes | DHT bootstrap nodes as `host:port`. |
+| `bootstrap` | list | public nodes | DHT bootstrap nodes as `host:port`. When unset, the public routers plus the nodes remembered in `dht-nodes.txt` (from earlier runs and from index dumps), so a seized router name does not matter. |
+| `dht_port` | integer | random | UDP port for the DHT. Commands that run next to the daemon take a random port. |
+| `dht_server` | bool | `false` | Answer DHT queries from the start. For always-on seeders and indexers. |
+| `swarm_dht` | bool | `true` | Let the BitTorrent engine run its own DHT node. Turn off only on a small private DHT, where its nodes (which store no records) crowd out gitseed's. |
+| `announce` | list | `[]` | Indexer URLs that `publish` tells about your projects. |
+| `self_update` | string | none | Address of the gitseed project, for `gitseed self-update`. |
 
 The `_kbps` values are multiplied by 1024, so they are KiB/s, not kilobits.
 

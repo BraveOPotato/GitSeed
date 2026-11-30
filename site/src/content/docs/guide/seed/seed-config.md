@@ -39,7 +39,12 @@ address = "gitseed://<key>/other"
 | `disk_quota` | size | `"50GiB"` | Never fetch past this total store size. |
 | `max_repo` | size | `"5GiB"` | Skip any project whose selected data is larger. |
 | `interval_minutes` | integer | `30` | Minutes between passes. Minimum 1. |
-| `listen` | host:port | `"127.0.0.1:7878"` | Web UI, HTTP mirror and webseed address. |
+| `listen` | host:port | `"127.0.0.1:7878"` | Web UI, HTTP mirror and webseed address. When it is public, the daemon also announces it on each followed project's gossip rendezvous. |
+| `disk_reserve` | size | `"1GiB"` | Never fetch if that would leave less than this free on the disk. |
+| `new_publishers` | string | `"quarantine"` | Projects followed by a `[[rule]]` or `adopt` from a publisher you have not approved keep only their signed documents. `"accept"` hosts them at once. |
+| `approved` | list | `[]` | Publisher key prefixes approved for automatic following. `gitseed seed approve` adds to it. |
+| `schedule` | string | none | Upload speed by UTC time of day, e.g. `"01:00-07:00 full; else 25%"`. Percentages are of `up_kbps` in `config.toml`. `off` pauses uploads. |
+| `monthly_up` | size | none | Stop uploading for the rest of the calendar month after this much, e.g. `"2TiB"`. |
 
 **Sizes** are a number plus a unit: `B`, `KiB`, `MiB`, `GiB`, `TiB` (powers of 1024) or `MB`, `GB`, `TB` (powers of 1000). Decimals work: `"1.5GiB"`.
 
@@ -73,6 +78,31 @@ One table per project.
 :::caution
 If you change `[defaults]`, set `refs`, `tags` and `assets` explicitly on any follow where the result matters. Run `gitseed seed list` to confirm what each follow uses.
 :::
+
+## `[[rule]]`
+
+Follow by publisher or by project instead of by address. Rules apply to every project this machine knows (from imports, followed indexes and pins), so they pick up new projects by themselves. Projects a rule matches are quarantined until approved, unless `new_publishers = "accept"`.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `match` | string | required | `"publisher:<key prefix>"` or `"project:<project id prefix>"`, at least 8 hex characters. |
+| `refs`, `tags`, `assets` | as above | from `[defaults]` | What to keep. |
+| `forks` | bool or string | `false` | For `project:` rules. `false` keeps only the publisher you trust. `true` keeps every fork. `"top:N"` keeps N more, ranked by key continuity (trust, then first seen). |
+| `max_repo` | size | top-level | Per-rule size cap. |
+| `pin` | bool | `false` | Protect the survival floor from `gc --to-quota`. |
+
+```toml
+[[rule]]
+match = "project:a1b2c3d4"
+refs = ["main", "release/*"]
+tags = "v2.*"
+forks = "top:5"
+pin = true
+
+[[rule]]
+match = "publisher:k4f0e9d2"
+max_repo = "20GiB"
+```
 
 Branch patterns are globs matched against branch names, for example `main` or `release/*`. You can write them with or without the `refs/heads/` prefix.
 

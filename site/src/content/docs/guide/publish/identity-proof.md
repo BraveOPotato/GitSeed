@@ -38,11 +38,25 @@ gitseed init --proof https://example.org/.well-known/gitseed
 proofs = ["https://example.org/.well-known/gitseed"]
 ```
 
+## Or a DNS record
+
+Instead of a web page, you can publish the same line as a TXT record at `_gitseed.<your-domain>` and list it as `dns:<your-domain>`:
+
+```text
+_gitseed.example.org.  3600  IN  TXT  "gitseed key: d7df145e4e616c0ffd0b..."
+```
+
+```sh
+gitseed init --proof dns:example.org
+```
+
+Only the domain's owner can set that record. Clients ask their system resolver directly. Behind a SOCKS proxy (for example Tor) DNS proofs are not checked, because the lookup would bypass the proxy. Use the web proof there.
+
 Publish again so the policy carries the URL.
 
 ## The URL rules
 
-The URL must be exactly `https://<domain>/.well-known/gitseed`. A plain, lowercase domain is required.
+The URL must be exactly `https://<domain>/.well-known/gitseed` (or `dns:<domain>`). A plain, lowercase domain is required.
 
 - Plain `http://` is rejected.
 - Any other path is rejected.
