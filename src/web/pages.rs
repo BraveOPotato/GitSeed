@@ -100,7 +100,7 @@ pub async fn project_html(net: &Net, a: &Address, live: bool, token: Option<&str
             b.push_str(&host_section(a));
         }
         if !m.readme.is_empty() {
-            b.push_str(&format!("<h2>README</h2><div class=readme><pre>{}</pre></div>", esc(&m.readme)));
+            b.push_str(&format!("<h2>README</h2><article class='readme md'>{}</article>", md_html(&m.readme)));
         }
     }
     page(&a.name, &b, token)
@@ -123,20 +123,42 @@ pub(crate) fn home_html(q: &str, token: Option<&str>) -> String {
     page("gitseed", &body, token)
 }
 
-/// File and commit browser over the verified local copy (only refs the signed snapshot lists).
-pub(crate) fn browse(a: &Address, kind: &str, q: &BTreeMap<String, String>, live: bool) -> Result<String> {
+fn is_md(n: &str) -> bool {
+    let n = n.to_lowercase();
+    n.ends_with(".md") || n.ends_with(".markdown")
+}
+
+/// The verified snapshot, ref, commit and path a browse/raw request points at.
+fn resolve<'a>(a: &Address, q: &'a BTreeMap<String, String>) -> Result<(Manifest, PathBuf, &'a str, String, String)> {
     use crate::git;
     use anyhow::{anyhow, ensure};
     let pin = load_pin(a)?.ok_or_else(|| anyhow!("this machine has not downloaded {a}"))?;
     let m: Manifest = get_doc(pin.manifest.as_deref().ok_or_else(|| anyhow!("no snapshot"))?)?;
     let cache = cache_dir(a);
     let def = m.default_branch().map(short_ref).unwrap_or("");
-    let r = q.get("ref").map(String::as_str).unwrap_or(def);
+    let r: &str = q.get("ref").map(String::as_str).unwrap_or(def);
     let full = m.refs.keys().find(|n| short_ref(n) == r).ok_or_else(|| anyhow!("{r:?} is not a published branch or tag"))?;
     let sha = m.refs[full].sha.clone();
     ensure!(cache.exists() && git::has_object(&cache, &sha), "{r} is not downloaded on this machine yet (gitseed clone / seed it)");
     let path = q.get("path").map(|p| p.trim_matches('/').to_string()).unwrap_or_default();
     ensure!(!path.split('/').any(|c| c == ".." || c == ".") && !path.chars().any(|c| c.is_control()), "bad path");
+    Ok((m, cache, r, sha, path))
+}
+
+/// Exact bytes of one file, served as text/plain by the caller (the "raw" button on GitHub).
+pub(crate) fn raw(a: &Address, q: &BTreeMap<String, String>) -> Result<Vec<u8>> {
+    let (_, cache, _, sha, path) = resolve(a, q)?;
+    anyhow::ensure!(!path.is_empty(), "no file given");
+    let o = std::process::Command::new("git").arg("-C").arg(&cache).args(["cat-file", "blob", &format!("{sha}:{path}")]).output()?;
+    anyhow::ensure!(o.status.success(), "no such file");
+    Ok(o.stdout)
+}
+
+/// File and commit browser over the verified local copy (only refs the signed snapshot lists).
+pub(crate) fn browse(a: &Address, kind: &str, q: &BTreeMap<String, String>, live: bool) -> Result<String> {
+    use crate::git;
+    use anyhow::ensure;
+    let (m, cache, r, sha, path) = resolve(a, q)?;
     let id = a.file_id();
     let link = |k: &str, p: &str| format!("/p/{id}/{k}?ref={}&path={}", esc(r), esc(p));
     let mut b = String::new();
@@ -174,17 +196,32 @@ pub(crate) fn browse(a: &Address, kind: &str, q: &BTreeMap<String, String>, live
                 b.push_str(&format!("<tr><td class=mono><a href='{}'>{}{}</a></td><td class=muted>{size}</td></tr>", link(k, &p), esc(name), if k == "tree" { "/" } else { "" }));
             }
             b.push_str("</tbody></table></div>");
+            let readme = out.lines().filter_map(|l| l.split_once('\t')).filter(|(m, _)| m.contains(" blob ")).map(|x| x.1).find(|n| n.to_lowercase().starts_with("readme"));
+            if let Some(n) = readme {
+                let p = if path.is_empty() { n.to_string() } else { format!("{path}/{n}") };
+                let o = std::process::Command::new("git").arg("-C").arg(&cache).args(["cat-file", "blob", &format!("{sha}:{p}")]).output()?;
+                if o.status.success() && o.stdout.len() <= 1 << 20 && !o.stdout.contains(&0) {
+                    let t = String::from_utf8_lossy(&o.stdout);
+                    let body = if is_md(n) { md_html(&t) } else { format!("<pre>{}</pre>", esc(&t)) };
+                    b.push_str(&format!("<h2 class=mono><a href='{}'>{}</a></h2><article class='readme md'>{body}</article>", link("blob", &p), esc(n)));
+                }
+            }
         }
         "blob" => {
             let spec = format!("{sha}:{path}");
             let size: u64 = git::git(&cache, &["cat-file", "-s", &spec])?.trim().parse()?;
-            b.push_str(&format!("<h2 class=mono>/{}</h2><div>", esc(&path)));
+            let name = path.rsplit('/').next().unwrap_or("");
+            let src = q.get("view").is_some_and(|v| v == "source");
+            let view = if is_md(name) { format!(" <a href='{}{}'>{}</a>", link("blob", &path), if src { "" } else { "&view=source" }, if src { "Rendered" } else { "Source" }) } else { String::new() };
+            b.push_str(&format!("<h2 class=mono>/{}</h2><p class=crumbs><a href='{}'>Raw</a>{view}<span class=muted>{}</span></p><div>", esc(&path), link("raw", &path), human(size)));
             if size > 1 << 20 {
                 b.push_str(&format!("<p class=muted>This file is {}, too large to show here. Clone the project to read it.</p>", human(size)));
             } else {
                 let o = std::process::Command::new("git").arg("-C").arg(&cache).args(["cat-file", "blob", &spec]).output()?;
                 if o.stdout.contains(&0) {
                     b.push_str(&format!("<p class=muted>Binary file, {}.</p>", human(size)));
+                } else if is_md(name) && !src {
+                    b.push_str(&format!("<article class='readme md'>{}</article>", md_html(&String::from_utf8_lossy(&o.stdout))));
                 } else {
                     b.push_str(&format!("<pre class=code>{}</pre>", esc(&String::from_utf8_lossy(&o.stdout))));
                 }

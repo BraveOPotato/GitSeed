@@ -94,3 +94,13 @@ pre.code{white-space:pre;overflow-x:auto;background:var(--wash);padding:1rem 1.2
 /* the one moment of motion: a new seed head unfurls once */
 @media (prefers-reduced-motion:no-preference){.grow path{stroke-dasharray:60;stroke-dashoffset:60;animation:grow 1.1s cubic-bezier(.2,.7,.1,1) .1s forwards}}
 @keyframes grow{to{stroke-dashoffset:0}}
+.md{max-width:48rem;overflow-wrap:anywhere}
+.md h1,.md h2,.md h3{font-family:var(--sans);font-weight:600;margin:1.4em 0 .5em;line-height:1.2}
+.md h1{font-size:1.8rem;border-bottom:1px solid var(--rule);padding-bottom:.3em}
+.md>:first-child{margin-top:0}
+.md code{background:var(--paper);padding:.1em .35em}
+.md pre{background:var(--paper);padding:1rem;overflow-x:auto;white-space:pre}
+.md pre code{padding:0;background:none}
+.md table{border-collapse:collapse}.md th,.md td{border:1px solid var(--rule);padding:.35rem .7rem}
+.md blockquote{margin:0;padding-left:1rem;border-left:3px solid var(--rule);color:var(--muted)}
+.md p,.md ul,.md ol,.md table,.md blockquote,.md pre{margin:0 0 1rem}.md ul,.md ol{padding-left:1.5rem}.md li{margin:.15rem 0}.md blockquote{padding:.1rem 1rem}

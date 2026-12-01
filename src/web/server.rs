@@ -58,6 +58,13 @@ pub async fn serve(net: Arc<Net>, listen: &str) -> Result<()> {
             if blocked().contains(&a.to_string()) {
                 return (StatusCode::GONE, "blocked on this mirror").into_response();
             }
+            if kind == "raw" {
+                // Never HTML: plain text (or opaque bytes), no sniffing, and a sandboxing CSP in case a browser tries anyway.
+                return match raw(&a, &q) {
+                    Ok(b) => ([("content-type", if b.contains(&0) { "application/octet-stream" } else { "text/plain; charset=utf-8" }), ("x-content-type-options", "nosniff"), ("content-security-policy", "sandbox; default-src 'none'")], b).into_response(),
+                    Err(e) => (StatusCode::NOT_FOUND, format!("{e:#}")).into_response(),
+                };
+            }
             match browse(&a, &kind, &q, local_host(&h, s.port)) {
                 Ok(html) => Html(html).into_response(),
                 Err(e) => (StatusCode::NOT_FOUND, Html(page(&a.name, &format!("<nav class=top><a class=brand href='/'>gitseed</a></nav><div class=err><h1 class=taxon style='font-size:3rem'>{}</h1><p>{}</p><p class=muted><a href='/p/{}.html'>Back to the project page</a></p></div>", esc(&a.name), esc(&format!("{e:#}")), a.file_id()), None))).into_response(),
