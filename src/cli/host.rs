@@ -18,6 +18,28 @@ pub(crate) async fn seed_cmd(op: Option<SeedOp>) -> Result<()> {
             seed::add_follow(&a, rule)?;
             println!("following {a}. Run `gitseed seed` (or `gitseed seed once`) to fetch and seed it.");
         }
+        Some(SeedOp::FollowHost { url }) => {
+            let url = url.trim_end_matches('/').to_string();
+            anyhow::ensure!(url.starts_with("http://") || url.starts_with("https://") || Path::new(&url).is_dir(), "give a host's web address (http:// or https://) or a mirror folder");
+            let pattern = format!("host:{url}");
+            seed::SeedConfig::update(|c| {
+                if !c.rules.iter().any(|r| r.pattern == pattern) {
+                    c.rules.push(seed::MatchRule { pattern: pattern.clone(), refs: None, tags: None, assets: None, forks: None, max_repo: None, pin: false });
+                }
+                Ok(())
+            })?;
+            println!("following host {url}: every project it lists is seeded here from the next sync (publishers you have not approved stay quarantined — `gitseed seed approve <key>`, or new_publishers = \"accept\")");
+        }
+        Some(SeedOp::UnfollowHost { url }) => {
+            let pattern = format!("host:{}", url.trim_end_matches('/'));
+            seed::SeedConfig::update(|c| {
+                let before = c.rules.len();
+                c.rules.retain(|r| r.pattern.trim_end_matches('/') != pattern);
+                anyhow::ensure!(c.rules.len() < before, "not following host {url}");
+                Ok(())
+            })?;
+            println!("stopped following {url}. `gitseed gc` frees the space.");
+        }
         Some(SeedOp::Approve { key }) => {
             let k = Address::parse(&key).map(|a| a.root).unwrap_or(key.to_lowercase());
             anyhow::ensure!(k.len() >= 8 && k.chars().all(|c| c.is_ascii_hexdigit()), "give a publisher key (at least 8 hex characters) or an address");
@@ -37,6 +59,10 @@ pub(crate) async fn seed_cmd(op: Option<SeedOp>) -> Result<()> {
             let c = seed::SeedConfig::load()?;
             println!("config {}  ·  quota {}  ·  max per project {}  ·  store {}", seed::SeedConfig::path().display(), c.disk_quota, c.max_repo, human(seed::store_usage()));
             seed::warn_over_quota();
+            let listings = seed::HostListings::current().hosts;
+            for h in c.hosts() {
+                println!("  following host {h}  ({} projects listed at last sync)", listings.get(&h).map_or(0, Vec::len));
+            }
             let status = seed::last_status();
             for f in &c.followed() {
                 let r = f.rule.clone();
@@ -59,6 +85,9 @@ pub(crate) async fn seed_cmd(op: Option<SeedOp>) -> Result<()> {
         Some(SeedOp::DryRun) | Some(SeedOp::Once) => {
             let dry = matches!(op, Some(SeedOp::DryRun));
             let net = net()?;
+            for l in index::sync_hosts(&net, !dry).await {
+                println!("{l}");
+            }
             let rep = seed::sync_once(&net, dry).await?;
             for (name, l) in &rep.status {
                 println!("{name}: {l}");

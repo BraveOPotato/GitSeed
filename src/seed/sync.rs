@@ -67,8 +67,10 @@ pub async fn sync_once(net: &Net, dry_run: bool) -> Result<SyncReport> {
                             say(format!("✖ needs {} but that would leave less than disk_reserve {} free on the disk", human(need), cfg.disk_reserve), false);
                         } else {
                             let mut err = None;
+                            // hosts we follow serve the data they list too
+                            let sources: Vec<String> = m.webseeds.iter().cloned().chain(cfg.hosts()).collect();
                             for b in &missing {
-                                if let Err(e) = net.fetch(b, &m.webseeds).await {
+                                if let Err(e) = net.fetch(b, &sources).await {
                                     err = Some(format!("{e:#}"));
                                     break;
                                 }

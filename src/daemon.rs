@@ -26,6 +26,11 @@ pub async fn daemon(net: std::sync::Arc<Net>) -> Result<()> {
     let mtime = || std::fs::metadata(SeedConfig::path()).and_then(|m| m.modified()).ok();
     loop {
         let seen_mtime = mtime();
+        for l in crate::index::sync_hosts(&net, true).await {
+            if l.contains('✖') || last.is_empty() {
+                log(&l);
+            }
+        }
         match sync_once(&net, false).await {
             Err(e) => {
                 let msg = format!("{e:#}").replace('\n', " ");

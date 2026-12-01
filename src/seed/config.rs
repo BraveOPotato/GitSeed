@@ -31,7 +31,8 @@ pub struct Follow {
 /// `[[rule]]` in seed.toml: follow by publisher or by project instead of by address.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct MatchRule {
-    /// "publisher:<key prefix>" or "project:<project id prefix>" (at least 8 hex characters).
+    /// "publisher:<key prefix>" or "project:<project id prefix>" (at least 8 hex characters), or
+    /// "host:<url>": every project another gitseed host lists (its `/index.json`).
     #[serde(rename = "match")]
     pub pattern: String,
     #[serde(default)]
@@ -125,6 +126,9 @@ impl SeedConfig {
                     _ => 0,
                 };
                 hits = group.into_iter().take(canonical.saturating_add(forks)).map(|g| g.2).collect();
+            } else if let Some(url) = r.pattern.strip_prefix("host:") {
+                let listed = HostListings::current().hosts.remove(url.trim_end_matches('/')).unwrap_or_default();
+                hits = known.iter().filter(|(a, _)| listed.contains(&a.to_string())).map(|(a, _)| a.clone()).collect();
             }
             for a in hits {
                 if !out.iter().any(|f| f.addr == a) {
@@ -135,10 +139,26 @@ impl SeedConfig {
         out
     }
 
+    /// Other hosts this one follows (`host:` rules), without a trailing slash.
+    pub fn hosts(&self) -> Vec<String> {
+        self.rules.iter().filter_map(|r| r.pattern.strip_prefix("host:")).map(|u| u.trim_end_matches('/').to_string()).collect()
+    }
+
     /// Does quarantine hold this project back (only its signed documents are kept)?
     pub fn quarantined(&self, f: &Followed) -> bool {
         f.auto && self.new_publishers != "accept" && !self.approved.iter().any(|k| f.addr.root.starts_with(k.as_str())) && !load_pin(&f.addr).ok().flatten().is_some_and(|p| p.trusted)
     }
+}
+
+/// What each followed host listed at its last successful sync (kept while it is unreachable).
+#[derive(Serialize, Deserialize, Default)]
+pub struct HostListings {
+    /// host url -> addresses
+    pub hosts: BTreeMap<String, Vec<String>>,
+}
+
+impl StoreFile for HostListings {
+    const NAME: &'static str = "hosts.json";
 }
 
 impl Default for SeedConfig {

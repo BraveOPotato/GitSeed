@@ -340,6 +340,11 @@ pub(crate) enum SeedOp {
         no_assets: bool,
     },
     Rm { address: String },
+    /// Follow another gitseed host (its public web address): seed every project it lists, and keep
+    /// each other's signed records current. Quarantine still applies to publishers you have not approved.
+    FollowHost { url: String },
+    /// Stop following a host (`gitseed gc` then frees what only it brought in).
+    UnfollowHost { url: String },
     /// Allow a quarantined publisher (key prefix or address) to be hosted by rules and adopt.
     Approve { key: String },
     /// Show what is followed and the rules.

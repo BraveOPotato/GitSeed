@@ -5,7 +5,7 @@
 # tampered copy is rejected, and the dump also arrives over BitTorrent alone. Run: tests/index.sh [bin]
 source "$(dirname "$0")/lib.sh" "$@"
 export GITSEED_NO_DHT=1 GITSEED_SWARM_TIMEOUT=60
-PORT=$(free_block 4); IDX=$((PORT + 1)); MIR=$((PORT + 2)); BT=$((PORT + 3))
+PORT=$(free_block 6); IDX=$((PORT + 1)); MIR=$((PORT + 2)); BT=$((PORT + 3)); HB=$((PORT + 4)); HBT=$((PORT + 5))
 
 echo "== two developers publish"
 for who in alice bob; do
@@ -62,4 +62,32 @@ echo "== the dump over BitTorrent alone"
 mkdir -p "$T/only" && cp "$T/idx/indexer/site/dump.json" "$T/only/"
 GITSEED_HOME=$T/usr3 GITSEED_PEERS=127.0.0.1:$BT "$BIN" index follow "$KEY" --from "$T/only" >"$T/bt.out" 2>&1 || { cat "$T/bt.out"; tail -5 "$T/idx.log"; fail "swarm follow"; }
 GITSEED_HOME=$T/usr3 "$BIN" index search bob | grep -q bob-tool && ok "dump downloaded from the indexer's torrent (only dump.json came from elsewhere)"
+echo "== hosts follow each other"
+mkdir -p "$T/hb" "$T/ha"
+printf 'port = %s\ndht = false\n' "$HBT" >"$T/hb/config.toml"
+printf 'listen = "127.0.0.1:%s"\n' "$HB" >"$T/hb/seed.toml"
+GITSEED_HOME=$T/hb "$BIN" seed add "$ALICE" >/dev/null
+GITSEED_HOME=$T/hb GITSEED_MIRRORS=$T/alice-mirror "$BIN" seed >"$T/hb.log" 2>&1 &
+PIDS+=($!)
+waitfor "curl -sf http://127.0.0.1:$HB/index.json | grep -q alice-tool" || { cat "$T/hb.log"; fail "host B up"; }
+printf 'port = %s\ndht = false\n' "$PORT" >"$T/ha/config.toml"
+GITSEED_HOME=$T/ha "$BIN" seed follow-host "http://127.0.0.1:$HB/" | grep -q "following host" && ok "host A follows host B"
+GITSEED_HOME=$T/ha "$BIN" seed once >"$T/ha1" 2>&1 || true
+grep -q "alice-tool: ◌ quarantined" "$T/ha1" && ok "projects from a followed host respect quarantine"
+GITSEED_HOME=$T/ha "$BIN" seed approve "$ALICE" >/dev/null
+GITSEED_HOME=$T/ha "$BIN" seed once >"$T/ha2" 2>&1 || { cat "$T/ha2"; fail "A sync"; }
+grep -q "alice-tool: ✔" "$T/ha2" && ok "A seeds what B lists, data fetched from B itself (no mirror configured)"
+GITSEED_HOME=$T/ha "$BIN" seed list >"$T/hal"
+grep -qF "following host http://127.0.0.1:$HB  (1 projects" "$T/hal" || { cat "$T/hal"; fail "seed list"; }
+ok "seed list shows the followed host"
+cd "$T/alice-proj" && echo v2 >>README.md && git commit -qam v2
+GITSEED_HOME=$T/alice "$BIN" publish --yes-forever >/dev/null 2>&1 && GITSEED_HOME=$T/alice "$BIN" export "$T/alice-mirror" >/dev/null
+seqs() { python3 -c "import json,sys; print(max(r['seq'] for r in json.load(sys.stdin)['records']))"; }
+OLD=$(curl -sf "http://127.0.0.1:$HB/index.json" | seqs)
+GITSEED_HOME=$T/ha "$BIN" import "$T/alice-mirror" >/dev/null
+GITSEED_HOME=$T/ha "$BIN" seed once >"$T/ha3" 2>&1 || { cat "$T/ha3"; fail "A sync after update"; }
+grep -q "sent it [0-9]* newer records" "$T/ha3" || { cat "$T/ha3"; fail "A pushed nothing"; }
+NEW=$(curl -sf "http://127.0.0.1:$HB/index.json" | seqs)
+[ "$NEW" -gt "$OLD" ] && ok "an update A learns first is handed to B (record seq $OLD -> $NEW)"
+GITSEED_HOME=$T/ha "$BIN" seed unfollow-host "http://127.0.0.1:$HB" | grep -q stopped && ok "unfollow host"
 echo "ALL PASSED"
