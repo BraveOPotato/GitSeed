@@ -177,6 +177,7 @@ gitseed seed adopt 20GiB       # automatically host the least-seeded projects yo
 gitseed block gitseed://…      # stop hosting one project (e.g. after a takedown request) and free its space
 gitseed gc                     # free data no rule needs (--to-quota: also evict unpinned automatic follows)
 gitseed seed approve <key>     # host a publisher that rules/adopt quarantined
+gitseed seed follow-host https://host.example/   # seed everything another host lists; push it newer records
 gitseed seed rss               # RSS of magnet links (with webseeds) for qBittorrent; also served at /rss.xml
 gitseed seed import-blobs ~/Downloads   # adopt files a plain torrent client downloaded
 ```
@@ -205,7 +206,14 @@ assets = false
 match = "project:a1b2c3d4"
 forks = "top:5"                # false | true | "top:N", ranked by key continuity
 pin = true                     # gc --to-quota never evicts its survival floor
+[[rule]]                       # follow another host, PeerTube-style (`seed follow-host` adds this)
+match = "host:https://host.example"
 ```
+
+**Hosts following hosts:** each pass imports the followed host's `/index.json`,
+fetches data from it first, and posts it any signed record that is newer than
+its copy. Hosts that follow each other converge on the same projects at the same
+versions. Quarantine still applies to publishers you have not approved.
 
 **The daemon:**
 - syncs again as soon as `seed.toml` changes,

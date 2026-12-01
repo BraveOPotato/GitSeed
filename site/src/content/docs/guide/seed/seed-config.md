@@ -85,7 +85,7 @@ Follow by publisher or by project instead of by address. Rules apply to every pr
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `match` | string | required | `"publisher:<key prefix>"` or `"project:<project id prefix>"`, at least 8 hex characters. |
+| `match` | string | required | `"publisher:<key prefix>"` or `"project:<project id prefix>"`, at least 8 hex characters, or `"host:<url>"` (see below). |
 | `refs`, `tags`, `assets` | as above | from `[defaults]` | What to keep. |
 | `forks` | bool or string | `false` | For `project:` rules. `false` keeps only the publisher you trust. `true` keeps every fork. `"top:N"` keeps N more, ranked by key continuity (trust, then first seen). |
 | `max_repo` | size | top-level | Per-rule size cap. |
@@ -102,6 +102,24 @@ pin = true
 [[rule]]
 match = "publisher:k4f0e9d2"
 max_repo = "20GiB"
+```
+
+### Following another host
+
+`match = "host:https://host.example"` follows another gitseed host the way PeerTube instances follow each other: this machine seeds every project that host lists at `/index.json`. `gitseed seed follow-host <url>` adds the rule, and `seed unfollow-host` removes it.
+
+Each pass, before syncing, the daemon:
+
+- imports the host's listing (signed documents and records, all re-verified here),
+- fetches data from that host first, then from webseeds, mirrors and the swarm,
+- posts to the host any signed record it holds that is newer than the host's copy, so an update either side sees first reaches the other at once.
+
+Two hosts that follow each other converge on the same projects at the same versions. A chain (A follows B, B follows C) carries C's projects to A. If a host is unreachable, the last listing it gave is kept. A host can hide a project from you but cannot forge one, and quarantine still applies to its publishers.
+
+```toml
+[[rule]]
+match = "host:https://host.example"
+tags = "latest:3"
 ```
 
 Branch patterns are globs matched against branch names, for example `main` or `release/*`. You can write them with or without the `refs/heads/` prefix.

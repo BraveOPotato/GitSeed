@@ -362,6 +362,15 @@ Let a quarantined publisher's projects be hosted by `[[rule]]` entries and `adop
 gitseed seed approve <KEY-PREFIX | ADDRESS>
 ```
 
+### seed follow-host
+
+Follow another gitseed host: seed every project it lists and keep each other's signed records current. Adds `[[rule]] match = "host:<url>"`. See [Following another host](/GitSeed/guide/seed/seed-config/#following-another-host).
+
+```sh
+gitseed seed follow-host <URL>
+gitseed seed unfollow-host <URL>
+```
+
 ### seed rm
 
 Stop following a project. Run `gitseed gc` to free the space.
