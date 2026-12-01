@@ -94,7 +94,7 @@
       rows
         .map(
           (x) =>
-            `<article class=rec>${glyph(x.r, 56)}<div><h3 class=taxon><a href='p/${e(x.r)}.${e(x.n)}.html'>${e(x.n)}</a></h3>` +
+            `<article class=rec>${glyph(x.r, 56)}<div><h3><a href='p/${e(x.r)}.${e(x.n)}.html'><span class=owner>${e(fpr(x.r).slice(0, 9))}</span> <span class=muted>/</span> <span class=taxon>${e(x.n)}</span></a></h3>` +
             `<p class=desc>${x.d ? e(x.d) : "<span class=muted>No description.</span>"}</p>` +
             meta([["Key", `<span class=mono>${e(fpr(x.r))}</span>`], ["Claims", x.c ? e(x.c) + " (unchecked)" : ""], ["Updated", e(fmt(x.u))]]) +
             (x.k > 1 ? `<p class=alert>${x.k} different keys publish this history. Check which one is the author before you clone.</p>` : "") +

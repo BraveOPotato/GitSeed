@@ -52,7 +52,7 @@ cd "$T/c3" && PATH=$T/bin:$PATH GITSEED_HOME=$T/u1 GITSEED_NO_DHT=1 GITSEED_MIRR
 
 echo "== web UI"
 curl -sf "http://127.0.0.1:$WEB/" | grep -q nettest && ok "search page lists project"
-curl -sf -H "Host: 127.0.0.1:$WEB" "http://127.0.0.1:$WEB/p/$(echo "$ADDR" | sed 's#gitseed://##; s#/#.#').html" | grep -q "Releases, tags" && ok "project page renders"
+curl -sf -H "Host: 127.0.0.1:$WEB" "http://127.0.0.1:$WEB/p/$(echo "$ADDR" | sed 's#gitseed://##; s#/#.#').html" | grep -q "Releases and tags" && ok "project page renders"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Host: evil.example:$WEB" -H "x-gitseed-token: x" --data "$ADDR" "http://127.0.0.1:$WEB/api/follow")
 [ "$code" = 403 ] && ok "cross-site / DNS-rebinding request refused"
 UI=$((PORT + 50)); ID=$(echo "$ADDR" | sed 's#gitseed://##; s#/#.#')

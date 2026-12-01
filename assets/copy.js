@@ -21,3 +21,7 @@ document.addEventListener("click", (e) => {
     done();
   }
 });
+// Menus are <details>: close any open one when the click lands outside it, as a dropdown would.
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details.menu[open]").forEach((d) => d.contains(e.target) || d.removeAttribute("open"));
+});

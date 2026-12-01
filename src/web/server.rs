@@ -51,12 +51,16 @@ pub async fn serve(net: Arc<Net>, listen: &str) -> Result<()> {
                 return (StatusCode::GONE, "blocked on this mirror").into_response();
             }
             let live = local_host(&h, s.port);
-            Html(project_html(&s.net, &a, live, live.then_some(s.token.as_str())).await).into_response()
+            Html(project_html(&s.net, &a, live, live.then_some(s.token.as_str()), "code").await).into_response()
         }))
         .route("/p/{id}/{kind}", get(|State(s): State<Arc<AppState>>, h: HeaderMap, AxPath((id, kind)): AxPath<(String, String)>, Query(q): Query<BTreeMap<String, String>>| async move {
             let Some(a) = Address::from_file_id(&id).ok() else { return (StatusCode::NOT_FOUND, "no such project").into_response() };
             if blocked().contains(&a.to_string()) {
                 return (StatusCode::GONE, "blocked on this mirror").into_response();
+            }
+            if kind == "releases" {
+                let live = local_host(&h, s.port);
+                return Html(project_html(&s.net, &a, live, live.then_some(s.token.as_str()), "releases").await).into_response();
             }
             if kind == "raw" {
                 // Never HTML: plain text (or opaque bytes), no sniffing, and a sandboxing CSP in case a browser tries anyway.
