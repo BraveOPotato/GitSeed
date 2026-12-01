@@ -31,7 +31,8 @@ The web UI runs inside your own gitseed client. It resolves projects, fetches da
 | `/rss.xml` | RSS feed of magnet links for BitTorrent clients. |
 | `/health` | Seeder status from the last daemon run, as JSON (`{}` if there is none). |
 | `/blobs/<sha>` | A stored file by its sha256, so peers and webseeds can download it. |
-| `/p/<key>.<name>/tree?ref=…&path=…` | Files of a published branch or tag, from the verified local copy. Also `blob`, `log` and `commit` pages. |
+| `/p/<key>.<name>/tree?ref=…&path=…` | Files of a published branch or tag, from the verified local copy. Also `blob`, `log` and `commit` pages. A folder's README is rendered under its file list, and `.md` files render in `blob` (add `&view=source` for the text). |
+| `/p/<key>.<name>/raw?ref=…&path=…` | The exact bytes of one file, served as plain text (never HTML), with `nosniff` and a sandboxing CSP. |
 | `/records/<key>.<name>` | Signed records for that project, for gossip with other hosts. |
 | `/api/records` | POST: other hosts hand over signed records. Kept only if valid, newer, and about a known project. |
 
@@ -53,7 +54,7 @@ For a project, the page shows:
 - Other publishers of the same history, each with its own glyph to compare, and lookalike flags.
 - `verify` and `verify-file` commands, each with a copy button.
 - A "Seed this project" button that adds the project to your seed list. It only works from your own machine, and it needs a secret token that gitseed stores in its data directory.
-- A README excerpt.
+- The README excerpt, rendered as markdown. Raw HTML in it is shown as text, images are not fetched, and only `http(s)`, `mailto` and relative links stay clickable.
 
 Per-ref status shows only for refs your machine has already downloaded. Otherwise the row says "not downloaded yet". Run `gitseed verify <address>` or `gitseed clone` to fetch and check them.
 
